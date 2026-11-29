@@ -262,9 +262,9 @@ object PhysicsEngine {
         val deltaTemp = value(s, "variation de temperature|difference de temperature|delta t")
         val heat = value(s, "chaleur|energie thermique")
         if (m != null && heatCapacity != null && deltaTemp != null && has(s, "chaleur|energie thermique"))
-            return answer("Chaleur reçue ou cédée", "Q = m × c × ΔT", "Q = $mass × $heatCapacity × $deltaTemp", mass * heatCapacity * deltaTemp, "J")
-        if (heat != null && mass != null && deltaTemp != null && mass * deltaTemp != 0.0 && has(s, "capacite thermique massique|chaleur massique"))
-            return answer("Capacité thermique massique", "c = Q / (m × ΔT)", "c = $heat / ($mass × $deltaTemp)", heat / (mass * deltaTemp), "J/(kg·K)")
+            return answer("Chaleur reçue ou cédée", "Q = m × c × ΔT", "Q = $m × $heatCapacity × $deltaTemp", m * heatCapacity * deltaTemp, "J")
+        if (heat != null && m != null && deltaTemp != null && m * deltaTemp != 0.0 && has(s, "capacite thermique massique|chaleur massique"))
+            return answer("Capacité thermique massique", "c = Q / (m × ΔT)", "c = $heat / ($m × $deltaTemp)", heat / (m * deltaTemp), "J/(kg·K)")
 
         // Loi d'Ohm, puissance électrique et pression.
         if (u != null && i != null && has(s, "resistance") && i != 0.0)
@@ -275,8 +275,8 @@ object PhysicsEngine {
             return answer("Intensité électrique", "I = U / R", "I = $u / $rOhm", u / rOhm, "A")
         if (f != null && area != null && area > 0 && has(s, "pression"))
             return answer("Pression", "p = F / S", "p = $f / $area", f / area, "Pa")
-        if (mass != null && vol != null && vol > 0 && has(s, "masse volumique|densite"))
-            return answer("Masse volumique", "ρ = m / V", "ρ = $mass / $vol", mass / vol, "kg/m³")
+        if (m != null && vol != null && vol > 0 && has(s, "masse volumique|densite"))
+            return answer("Masse volumique", "ρ = m / V", "ρ = $m / $vol", m / vol, "kg/m³")
         if (eEnergy != null && t != null && t > 0 && has(s, "puissance"))
             return answer("Puissance", "P = E / t", "P = $eEnergy / $t", eEnergy / t, "W")
         if (power != null && t != null && has(s, "energie|travail"))
