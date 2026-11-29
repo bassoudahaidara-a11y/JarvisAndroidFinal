@@ -7,6 +7,7 @@ import kotlin.math.abs
  * Moteur de chimie générale hors ligne. Les résultats numériques sont recoupés avec MathEngine.
  * Les calculs sont faits avec les unités indiquées dans les réponses.
  * Les modèles d'acide/base et de gaz précisent leurs hypothèses.
+ * MathEngine contrôle indépendamment chaque expression numérique lorsque c'est possible.
  */
 object ChemistryEngine {
     private const val NA = 6.02214076e23
