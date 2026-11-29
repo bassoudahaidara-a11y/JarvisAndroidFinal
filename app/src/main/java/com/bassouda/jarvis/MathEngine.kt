@@ -16,7 +16,7 @@ object MathEngine {
         object Eq : T()
     }
 
-    private val funcs = setOf("sqrt", "abs", "ln", "log")
+    private val funcs = setOf("sqrt", "abs", "ln", "log", "sin", "cos", "tan", "asin", "acos", "atan", "exp")
     private val allowed = setOf("calcule", "calculer", "calcul", "combien", "font", "fait", "fais", "ca", "est", "le", "la", "l", "de", "d",
         "du", "des", "quel", "quelle", "quels", "resultat", "resous", "resoudre", "resolution", "equation", "donne", "dis", "moi", "svp",
         "stp", "s", "il", "te", "plait", "vaut", "valeur", "a", "et", "cent", "pour", "au", "carre", "cube", "puissance", "fois", "plus",
@@ -25,6 +25,10 @@ object MathEngine {
     // ---------- Normalisation de la phrase (français parlé ou symboles) ----------
     private fun norm(raw: String): String {
         var s = Normalizer.normalize(raw.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+        s = s.replace(Regex("\\bsinus\\b"), "sin").replace(Regex("\\bcosinus\\b"), "cos")
+            .replace(Regex("\\btangente\\b"), "tan").replace(Regex("\\barcsinus\\b"), "asin")
+            .replace(Regex("\\barccosinus\\b"), "acos").replace(Regex("\\barctangente\\b"), "atan")
+            .replace(Regex("\\bexponentielle\\b"), "exp")
         s = s.replace("²", "^2").replace("³", "^3").replace("×", "*").replace("÷", "/").replace("−", "-")
             .replace("–", "-").replace("·", "*").replace("√", " sqrt ")
         s = s.replace(Regex("(\\d),(\\d)"), "\$1.\$2")
@@ -54,7 +58,7 @@ object MathEngine {
                     var j = i
                     while (j < s.length && s[j].isLetter()) j++
                     val w = s.substring(i, j)
-                    if (w == "x" || w == "pi" || w in funcs) out.add(T.Id(w)) else if (w !in allowed) return null
+                    if (w == "x" || w == "pi" || w == "e" || w in funcs) out.add(T.Id(w)) else if (w !in allowed) return null
                     i = j
                 }
                 c == '(' -> { out.add(T.LP); i++ }
@@ -115,10 +119,14 @@ object MathEngine {
                 is T.Id -> when (k.n) {
                     "x" -> x
                     "pi" -> PI
+                    "e" -> E
                     else -> {
                         val arg = if (peek() === T.LP) { i++; val e = expr(); if (peek() === T.RP) i++; e } else power()
                         when (k.n) {
                             "sqrt" -> sqrt(arg); "abs" -> abs(arg); "ln" -> ln(arg); "log" -> log10(arg)
+                            "sin" -> sin(arg); "cos" -> cos(arg); "tan" -> tan(arg)
+                            "asin" -> asin(arg); "acos" -> acos(arg); "atan" -> atan(arg)
+                            "exp" -> exp(arg)
                             else -> throw IllegalStateException("fonction")
                         }
                     }
@@ -160,7 +168,7 @@ object MathEngine {
         while (i < t.size) {
             when (val k = t[i]) {
                 is T.Num -> sb.append(k.s.replace('.', ','))
-                is T.Id -> sb.append(when (k.n) { "pi" -> "π"; "sqrt" -> "√"; else -> k.n })
+                is T.Id -> sb.append(when (k.n) { "pi" -> "π"; "e" -> "e"; "sqrt" -> "√"; else -> k.n })
                 is T.Op -> when (k.c) {
                     '+' -> sb.append(if (prevOperand()) " + " else "+")
                     '-' -> sb.append(if (prevOperand()) " − " else "−")
@@ -202,10 +210,9 @@ object MathEngine {
     /** Vérifie une racine par substitution dans l'équation initiale. */
     private fun verified(f: (Double) -> Double, x: Double): Boolean {
         if (!x.isFinite()) return false
-        val y = f(x)
-        if (!y.isFinite()) return false
-        val scale = max(1.0, max(abs(f(x - 1.0)), abs(f(x + 1.0))))
-        return abs(y) <= 1.0e-7 * scale
+        val y = try { f(x) } catch (_: Exception) { Double.NaN }
+        // Vérification directe : ne pas accepter une valeur proche d'une asymptote.
+        return y.isFinite() && abs(y) <= 1.0e-7
     }
 
     /** Équation bicarrée a x⁴ + b x² + c = 0 : on pose X = x². */
@@ -270,10 +277,8 @@ object MathEngine {
         val roots = ArrayList<Double>()
         fun valid(x: Double): Boolean {
             if (!x.isFinite() || abs(x) > 1.0e6) return false
-            val y = f(x)
-            if (!y.isFinite()) return false
-            val scale = max(1.0, max(abs(f(x - 1.0)), abs(f(x + 1.0))))
-            return abs(y) <= 1.0e-7 * scale
+            val y = try { f(x) } catch (_: Exception) { Double.NaN }
+            return y.isFinite() && abs(y) <= 1.0e-7
         }
         fun add(x: Double) {
             if (valid(x) && roots.none { abs(it - x) <= 1.0e-5 * max(1.0, abs(x)) }) roots.add(x)
@@ -317,8 +322,8 @@ object MathEngine {
         if (y0.isFinite() && abs(y0) < 1.0e-9) add(high)
 
         // Départs multiples de Newton : utiles pour certaines racines tangentes.
-        val starts = listOf(-100.0, -20.0, -5.0, -2.0, -1.0, -0.5, 0.0,
-            0.5, 1.0, 2.0, 5.0, 20.0, 100.0)
+        val starts = listOf(-1.0e6, -1.0e5, -1.0e4, -1.0e3, -100.0, -20.0, -5.0, -2.0, -1.0, -0.5, 0.0,
+            0.5, 1.0, 2.0, 5.0, 20.0, 100.0, 1.0e3, 1.0e4, 1.0e5, 1.0e6)
         for (start in starts) {
             var x = start
             for (iteration in 0 until 80) {
@@ -351,7 +356,8 @@ object MathEngine {
         val roots = numericalRoots(f)
         if (roots.isEmpty()) return null
         val checks = roots.map { x ->
-            abs(f(x)) <= 1.0e-7 * max(1.0, max(abs(f(x - 1.0)), abs(f(x + 1.0))))
+            val y = try { f(x) } catch (_: Exception) { Double.NaN }
+            y.isFinite() && abs(y) <= 1.0e-7
         }
         if (checks.any { !it }) return null
         return buildString {
@@ -364,9 +370,15 @@ object MathEngine {
     }
 
     private fun equation(l: List<T>, r: List<T>): String? {
-        fun f(x: Double) = eval(l, x) - (if (r.isEmpty()) 0.0 else eval(r, x))
+        fun f(x: Double): Double = try {
+            eval(l, x) - (if (r.isEmpty()) 0.0 else eval(r, x))
+        } catch (_: Exception) { Double.NaN }
         val f0 = f(0.0); val f1 = f(1.0); val fm = f(-1.0)
-        if (listOf(f0, f1, fm).any { it.isNaN() || it.isInfinite() }) return null
+        // Une valeur interdite ne bloque pas la recherche sur les autres intervalles.
+        if (listOf(f0, f1, fm).any { !it.isFinite() }) {
+            return numericalEquation(::f)
+                ?: "Je n'ai pas trouvé de solution vérifiable. Une méthode plus avancée peut être nécessaire."
+        }
         val a = (f1 + fm) / 2 - f0; val b = (f1 - fm) / 2; val c = f0
         val tol = 1e-7 * max(1.0, abs(f0) + abs(f1) + abs(fm))
         if (abs(f(2.0) - (4 * a + 2 * b + c)) > tol * 4 || abs(f(-3.0) - (9 * a - 3 * b + c)) > tol * 9) {
