@@ -102,7 +102,7 @@ object PhysicsEngine {
         val accelerationTarget = has(s, "acceleration")
         val forceTarget = has(s, "force|resultante")
         val weightTarget = has(s, "poids")
-        val fieldTarget = has(s, "champ gravitationnel|intensite de pesanteur")
+        val fieldTarget = has(s, "champ gravitationnel|intensite de pesanteur|gravite|pesanteur")
         val energyTarget = has(s, "energie|energie relativiste")
         val chargeTarget = has(s, "charge")
         val electricForceTarget = has(s, "force electrique|force de coulomb")
@@ -113,8 +113,10 @@ object PhysicsEngine {
             return "Première loi de Newton — principe d'inertie : dans un référentiel galiléen, si la résultante des forces est nulle (ΣF = 0), un corps reste au repos ou conserve un mouvement rectiligne uniforme."
 
         // 3e loi de Newton : action-réaction.
-        if (has(s, "troisieme loi de newton|3e loi de newton|action reaction"))
+        if (has(s, "troisieme loi de newton|3e loi de newton|action reaction")) {
+            if (f != null) return "Troisième loi de Newton — action-réaction : la force opposée a la même intensité, mais le sens contraire. Si F(A→B) = $f N, alors F(B→A) = ${-f} N."
             return "Troisième loi de Newton — action-réaction : si A exerce une force sur B, alors B exerce simultanément sur A une force de même direction et intensité, mais de sens opposé : F(A→B) = −F(B→A)."
+        }
 
         // Deuxième loi de Newton : F = m a, avec inversion des trois inconnues.
         if (m != null && a != null && f == null && forceTarget)
