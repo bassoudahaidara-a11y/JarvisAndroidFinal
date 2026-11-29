@@ -100,6 +100,71 @@ object FrenchAdvancedTools {
         return out.joinToString("\\n")
     }
 
+    data class SentenceAnalysis(
+        val words: Int,
+        val sentences: Int,
+        val clauses: Int,
+        val sentenceType: String,
+        val polarity: String,
+        val connectors: List<String>,
+        val repeatedWords: List<String>,
+        val beginsWithCapital: Boolean,
+        val endsWithPunctuation: Boolean
+    )
+
+    private val connectorGroups = linkedMapOf(
+        "cause" to listOf("parce que", "puisque", "car", "en raison de", "grâce à"),
+        "conséquence" to listOf("donc", "ainsi", "par conséquent", "c'est pourquoi"),
+        "opposition" to listOf("mais", "cependant", "pourtant", "néanmoins", "toutefois"),
+        "addition" to listOf("de plus", "en outre", "également", "par ailleurs"),
+        "condition" to listOf("si", "à condition que", "dans le cas où"),
+        "but" to listOf("afin de", "pour que", "dans le but de"),
+        "concession" to listOf("bien que", "quoique", "même si", "malgré")
+    )
+
+    fun analyzeSentence(raw: String): SentenceAnalysis {
+        val n = norm(raw)
+        val words = Regex("[a-z]+(?:'[a-z]+)?").findAll(n).map { it.value }.toList()
+        val counts = words.groupingBy { it }.eachCount()
+        val repeated = counts.filter { (word, count) -> count > 1 && word.length > 3 &&
+            word !in setOf("dans", "pour", "avec", "être", "avoir", "elle", "elles", "nous", "vous") }
+            .entries.sortedByDescending { it.value }.take(5).map { it.key }
+        val type = when {
+            raw.trim().endsWith("?") -> "interrogative"
+            raw.trim().endsWith("!") -> "exclamative"
+            Regex("^(?:[a-z]+\\s+)?(?:ne|n')?\\s*(?:va|viens|prends|faites|donnez|regardez|écoutez)\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw.trim()) -> "injonctive probable"
+            else -> "déclarative probable"
+        }
+        val polarity = if (Regex("\\b(ne|n|pas|plus|jamais|rien|personne|aucun)\\b").containsMatchIn(n)) "négative probable" else "affirmative probable"
+        val connectors = connectorGroups.filterValues { values ->
+            values.any { Regex("(^| )" + Regex.escape(norm(it)) + "( |$)").containsMatchIn(n) }
+        }.keys.toList()
+        val sentenceCount = raw.split(Regex("[.!?]+")).count { it.isNotBlank() }
+        val clauseCount = raw.split(Regex("[,;:]+|\\b(?:mais|car|donc|puisque|parce que|lorsque|quand|si|bien que)\\b", RegexOption.IGNORE_CASE))
+            .count { it.isNotBlank() }
+        return SentenceAnalysis(
+            words.size, sentenceCount, clauseCount, type, polarity, connectors, repeated,
+            raw.trim().firstOrNull()?.isUpperCase() == true,
+            raw.trim().lastOrNull() in listOf('.', '?', '!', ';', ':')
+        )
+    }
+
+    fun sentenceFeedback(raw: String): String {
+        val a = analyzeSentence(raw)
+        val lines = mutableListOf<String>()
+        lines += "Repérage linguistique (automatique, indicatif) :"
+        lines += "• Nombre de mots : ${a.words}"
+        lines += "• Nombre de phrases : ${a.sentences}"
+        lines += "• Type probable : ${a.sentenceType}"
+        lines += "• Forme : ${a.polarity}"
+        lines += "• Connecteurs repérés : ${a.connectors.joinToString(", ").ifBlank { "aucun" }}"
+        lines += "• Répétitions possibles : ${a.repeatedWords.joinToString(", ").ifBlank { "aucune répétition notable" }}"
+        lines += "• Majuscule initiale : ${if (a.beginsWithCapital) "oui" else "à vérifier"}"
+        lines += "• Ponctuation finale : ${if (a.endsWithPunctuation) "présente" else "à ajouter"}"
+        lines += "Attention : cette analyse automatique ne remplace pas une correction grammaticale complète."
+        return lines.joinToString("\\n")
+    }
+
     private val extraDefinitions = linkedMapOf(
         "méthode" to "Une méthode est une démarche organisée qui permet d'atteindre un objectif.",
         "raisonnement" to "Un raisonnement est un enchaînement logique d'idées, de propriétés ou de calculs qui conduit à une conclusion.",
@@ -223,6 +288,11 @@ object FrenchAdvancedTools {
         }
         if (Regex("\\b(analyse de phrase|analyser une phrase|nature et fonction)\\b").containsMatchIn(n)) {
             return "Pour analyser une phrase : 1) repérer les verbes conjugués ; 2) délimiter les propositions ; 3) trouver le sujet de chaque verbe ; 4) identifier les compléments ; 5) distinguer la nature grammaticale et la fonction des mots. Donne-moi ensuite la phrase pour une analyse ciblée."
+        }
+        if (Regex("\\b(analyse cette phrase|analyse ma phrase|analyse linguistique|etudie cette phrase)\\b").containsMatchIn(n)) {
+            val sample = raw.substringAfter(':', "").trim()
+            return if (sample.isNotBlank()) sentenceFeedback(sample)
+            else "Envoie la phrase après deux-points pour que je repère sa structure, ses connecteurs, sa ponctuation et ses répétitions."
         }
         if (Regex("\\b(ponctuation|signes de ponctuation)\\b").containsMatchIn(n)) {
             return "Le point termine une phrase déclarative ; le point d'interrogation marque une question ; le point d'exclamation exprime une émotion ou une injonction ; la virgule sépare des éléments ; le deux-points annonce souvent une explication ou une liste ; le point-virgule sépare des propositions liées."
