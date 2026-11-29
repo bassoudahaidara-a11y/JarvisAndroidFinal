@@ -201,10 +201,16 @@ object LocalBrain {
         countdown(s)?.let { return it }
 
         // --- Chimie, physique, mathématiques et conversions ---
+        // Les moteurs spécialisés gardent la priorité pour les exercices scientifiques.
         BiologyEngine.solve(s0)?.let { return it }
         ChemistryEngine.solve(s0)?.let { return it }
         PhysicsEngine.solve(s0)?.let { return it }
         MathEngine.solve(s0)?.let { return it }
+
+        // Le moteur français complète les quatre moteurs : grammaire, vocabulaire,
+        // consignes, compréhension d'énoncés et expression écrite.
+        FrenchEngine.solve(s0)?.let { return it }
+
         convert(s)?.let { return it }
 
         // --- Envoyer un SMS ou un message WhatsApp ---
