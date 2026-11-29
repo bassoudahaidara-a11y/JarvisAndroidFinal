@@ -182,9 +182,7 @@ object FrenchVocabulary {
         Entry("chaîne alimentaire", "Une chaîne alimentaire représente les relations alimentaires successives entre des organismes d'un écosystème.", listOf("chaîne trophique", "relations alimentaires"), "biologie"),
         Entry("producteur primaire", "Un producteur primaire fabrique sa matière organique à partir de matière minérale, généralement grâce à une source d'énergie.", listOf("organisme autotrophe", "producteur de matière organique"), "biologie"),
         Entry("décomposeur", "Un décomposeur transforme la matière organique morte et contribue au recyclage des éléments dans l'écosystème.", listOf("organisme décomposeur", "recycleur de matière"), "biologie"),
-        Entry("homéostasie", "L'homéostasie est la capacité d'un organisme à maintenir relativement stables certaines caractéristiques de son milieu intérieur.", listOf("équilibre du milieu intérieur", "régulation interne"), "biologie")
-
-,
+        Entry("homéostasie", "L'homéostasie est la capacité d'un organisme à maintenir relativement stables certaines caractéristiques de son milieu intérieur.", listOf("équilibre du milieu intérieur", "régulation interne"), "biologie"),
         Entry("dissertation", "Une dissertation est un texte argumentatif organisé qui répond à une problématique au moyen d'un raisonnement structuré.", listOf("devoir argumentatif", "composition"), "expression écrite"),
         Entry("problématique", "La problématique est la question centrale à laquelle le devoir ou le texte doit répondre.", listOf("question centrale", "problème directeur"), "expression écrite"),
         Entry("thèse", "La thèse est l'idée ou la position principale défendue par un auteur ou dans un raisonnement.", listOf("opinion défendue", "position principale"), "expression écrite"),
