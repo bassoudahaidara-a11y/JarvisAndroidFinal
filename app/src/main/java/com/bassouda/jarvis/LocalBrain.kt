@@ -200,7 +200,8 @@ object LocalBrain {
         }
         countdown(s)?.let { return it }
 
-        // --- Physique, mathématiques et conversions ---
+        // --- Chimie, physique, mathématiques et conversions ---
+        ChemistryEngine.solve(s0)?.let { return it }
         PhysicsEngine.solve(s0)?.let { return it }
         MathEngine.solve(s0)?.let { return it }
         convert(s)?.let { return it }
