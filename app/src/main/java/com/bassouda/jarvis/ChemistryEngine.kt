@@ -53,7 +53,7 @@ object ChemistryEngine {
     }
 
     private fun value(s: String, labels: String): Double? {
-        val re = Regex("(?:^|[^a-z0-9])(?:" + labels + ")(?:[^a-z0-9]|$)\\\\s*(?:est|vaut|de|=|:)?\\\\s*(-?\\\\d+(?:\\\\.\\\\d+)?(?:e[+-]?\\\\d+)?)", RegexOption.IGNORE_CASE)
+        val re = Regex("(?:^|[^a-z0-9])(?:" + labels + ")(?:[^a-z0-9]|$)\\s*(?:est|vaut|de|=|:)?\\s*(-?\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?)", RegexOption.IGNORE_CASE)
         return re.find(s)?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.takeIf { it.isFinite() }
     }
 
@@ -121,12 +121,45 @@ object ChemistryEngine {
 
     private fun gcd(a: Int, b: Int): Int = if (b == 0) abs(a) else gcd(b, a % b)
 
+    /** Déduit une formule empirique à partir de masses ou de pourcentages élémentaires fournis. */
+    private fun empiricalFormula(raw: String): String? {
+        val entries = Regex("([A-Z][a-z]?)\\\\s*(?:=|:)?\\\\s*(\\\\d+(?:[.,]\\\\d+)?)\\\\s*(%|g|grammes?)?")
+            .findAll(raw).mapNotNull { match ->
+                val element = match.groupValues[1]
+                val quantity = match.groupValues[2].replace(',', '.').toDoubleOrNull()
+                val unit = match.groupValues[3]
+                if (element !in atomicMass || quantity == null || quantity <= 0.0) null
+                else Triple(element, quantity, unit)
+            }.toList()
+        if (entries.size < 2 || entries.size > 6) return null
+        val isPercent = entries.any { it.third == "%" }
+        val moles = entries.associate { it.first to (it.second / (atomicMass[it.first] ?: return null)) }
+        val min = moles.values.minOrNull() ?: return null
+        if (min <= 0.0) return null
+        val ratios = moles.mapValues { it.value / min }
+        for (multiplier in 1..12) {
+            val rounded = ratios.mapValues { kotlin.math.round(it.value * multiplier).toInt() }
+            if (rounded.values.any { it <= 0 }) continue
+            val valid = ratios.all { (element, ratio) -> abs(ratio - rounded.getValue(element).toDouble() / multiplier) < 0.035 }
+            if (valid) {
+                val divisor = rounded.values.fold(0) { acc, n -> gcd(acc, n) }.coerceAtLeast(1)
+                val formula = rounded.entries.joinToString("") { (element, count) ->
+                    element + if (count / divisor == 1) "" else (count / divisor).toString()
+                }
+                return "Formule empirique : " + formula +
+                    if (isPercent) "\\nMéthode : pourcentages → masses relatives → quantités de matière → rapport entier." 
+                    else "\\nMéthode : masses → quantités de matière → rapport entier."
+            }
+        }
+        return "Les rapports ne donnent pas une formule empirique simple avec un coefficient entier inférieur ou égal à 12. Vérifiez les mesures."
+    }
+
     /** Équilibre une équation simple par recherche entière et vérification de chaque élément. */
     private fun balanceEquation(raw: String): String? {
         val cleaned = raw.replace("→", "->").replace("=", "->")
         val sides = cleaned.split("->", "=>")
         if (sides.size != 2) return null
-        fun compounds(side: String): List<String> = side.split("+", "＋").map { it.trim().replace(Regex("^\\\\d+\\\\s*"), "") }
+        fun compounds(side: String): List<String> = side.split("+", "＋").map { it.trim().replace(Regex("^\\d+\\s*"), "") }
         val left = compounds(sides[0])
         val right = compounds(sides[1])
         if (left.isEmpty() || right.isEmpty() || left.size + right.size > 7) return null
@@ -205,6 +238,11 @@ object ChemistryEngine {
     fun solve(raw: String): String? {
         val s = norm(raw)
         if (!has(s, "chimie|chimique|mole|mol|molaire|masse molaire|quantite de matiere|concentration|dilution|solute|solution|proportion|pourcentage|composition|entites|atomes|molecules|avogadro|formule brute|formule moleculaire|ph|poh|reaction|equation chimique|gaz|pression|volume molaire|rendement|densite|masse volumique|combustion|titrage|dosage|acide|base")) return null
+
+        if (has(s, "formule brute|formule empirique|formule moleculaire") && has(s, "pourcentage|masse|composition")) {
+            val empirical = empiricalFormula(raw)
+            if (empirical != null) return empirical
+        }
 
         if (has(s, "equilibrer|equilibre|ajuster|balance") && (s.contains("->") || s.contains("→") || s.contains("="))) {
             return balanceEquation(raw) ?: "Je n'ai pas pu lire cette équation. Écrivez les réactifs et les produits avec une flèche."
