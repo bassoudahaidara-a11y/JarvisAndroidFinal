@@ -1,0 +1,579 @@
+package com.bassouda.jarvis
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.Dialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.os.PowerManager
+import android.provider.Settings
+import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.method.LinkMovementMethod
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.text.util.Linkify
+import android.view.Gravity
+import android.view.View
+import android.view.ViewOutlineProvider
+import android.view.WindowInsets
+import android.widget.*
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * L'écran de Jarvis. Le cerveau tourne dans JarvisService (arrière-plan) ; cet écran affiche la conversation,
+ * les réglages, et le cœur de l'orbe qui active le mode vocal permanent.
+ */
+class MainActivity : Activity() {
+    private val bg = Color.rgb(2, 10, 12)
+    private lateinit var prefs: SharedPreferences
+    private lateinit var feed: LinearLayout
+    private lateinit var scroll: ScrollView
+    private lateinit var orb: OrbView
+    private lateinit var input: EditText
+    private lateinit var mode: TextView
+    private var screen = 0                       // 0 clé, 1 principal, 2 réglages
+
+    private val permLatches = HashMap<Int, CountDownLatch>()
+    private var permCounter = 100
+
+    override fun onCreate(s: Bundle?) {
+        super.onCreate(s)
+        prefs = Store.get(this)
+        prefs.edit().remove("api_key").remove("or_key").apply()
+        val ask = ArrayList<String>()
+        ask.add(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= 33) ask.add(Manifest.permission.POST_NOTIFICATIONS)
+        ask.add(Manifest.permission.CALL_PHONE); ask.add(Manifest.permission.READ_CONTACTS)
+        requestPermissions(ask.toTypedArray(), 1)
+        val g = prefs.getString("groq_key", "") ?: ""
+        if (g.isBlank() && !prefs.getBoolean("offline_only", false)) showKeyScreen()
+        else if (!prefs.getBoolean("setup_done", false)) showSettings() else showMain()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Bus.uiVisible = true
+        Bus.ui = { ev -> runOnUiThread { if (screen == 1) render(ev, false) } }
+        Bus.onState = { runOnUiThread { applyState() } }
+        Bus.confirmUi = { confirmAction(it) }
+        Bus.permUi = { ensurePermission(it) }
+        if (screen == 1) { renderAll(); applyState() }
+        ensureService()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (screen == 2) showSettings() else if (screen == 1) applyState()
+    }
+
+    override fun onStop() {
+        Bus.uiVisible = false; Bus.ui = null; Bus.onState = null; Bus.confirmUi = null; Bus.permUi = null
+        if (!prefs.getBoolean("bg_enabled", true)) JarvisService.stop(this)
+        super.onStop()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        permLatches.remove(requestCode)?.countDown()
+        if (requestCode == 1 || requestCode == 7) { ensureService(); if (screen == 2) showSettings() }
+    }
+
+    private fun ensureService() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            try { JarvisService.start(this) } catch (e: Exception) { }
+        }
+    }
+
+    /** Appelé depuis un thread d'action : demande une autorisation Android et attend la réponse. */
+    private fun ensurePermission(p: String): Boolean {
+        if (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) return true
+        val code = permCounter++
+        val latch = CountDownLatch(1)
+        permLatches[code] = latch
+        runOnUiThread { requestPermissions(arrayOf(p), code) }
+        latch.await(45, TimeUnit.SECONDS)
+        return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /** Fenêtre « Autoriser / Refuser » pour les actions sensibles. Appelée depuis un thread d'action. */
+    private fun confirmAction(msg: String): Boolean {
+        val latch = CountDownLatch(1)
+        var ok = false
+        runOnUiThread {
+            AlertDialog.Builder(this).setTitle("Autorisation").setMessage(msg)
+                .setPositiveButton("Autoriser") { _, _ -> ok = true; latch.countDown() }
+                .setNegativeButton("Refuser") { _, _ -> latch.countDown() }
+                .setOnCancelListener { latch.countDown() }
+                .show()
+        }
+        latch.await(60, TimeUnit.SECONDS)
+        return ok
+    }
+
+    // ---------- Outils d'interface (tout est arrondi : capsules et cercles) ----------
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun isOnline(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val c = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun root(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setBackgroundColor(bg)
+        setOnApplyWindowInsetsListener { v, i ->
+            val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
+            v.setPadding(b.left, b.top, b.right, b.bottom); i
+        }
+    }
+
+    private fun capsule(fill: Int, stroke: Int, sw: Float = 1.2f) = GradientDrawable().apply {
+        cornerRadius = dp(200).toFloat(); setColor(fill)
+        setStroke((sw * resources.displayMetrics.density).toInt().coerceAtLeast(1), stroke)
+    }
+
+    private fun bubbleShape(fill: Int, stroke: Int) = GradientDrawable().apply {
+        cornerRadius = dp(22).toFloat(); setColor(fill); setStroke(dp(1), stroke)
+    }
+
+    private fun clipCapsule(v: View) {
+        v.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, o: Outline) { o.setRoundRect(0, 0, view.width, view.height, view.height / 2f) }
+        }
+        v.clipToOutline = true
+    }
+
+    private fun field(hint: String, password: Boolean = false) = EditText(this).apply {
+        this.hint = hint; setHintTextColor(Color.argb(140, 150, 200, 205)); setTextColor(Color.WHITE)
+        background = capsule(Color.argb(215, 4, 26, 30), Color.argb(190, 43, 224, 232), 1.5f)
+        setPadding(dp(22), dp(13), dp(22), dp(13)); textSize = 15f
+        if (password) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        clipCapsule(this)
+    }
+
+    private fun chip(t: String, selected: Boolean = false, f: () -> Unit) = TextView(this).apply {
+        text = t; textSize = 11f; typeface = Typeface.MONOSPACE
+        letterSpacing = 0.08f; gravity = Gravity.CENTER
+        setPadding(dp(14), dp(7), dp(14), dp(7))
+        if (selected) { setTextColor(Color.rgb(2, 20, 24)); background = capsule(CYAN, CYAN, 1f) }
+        else { setTextColor(Color.argb(220, 130, 215, 225)); background = capsule(Color.argb(120, 4, 26, 30), Color.argb(110, 43, 224, 232), 1f) }
+        setOnClickListener { f() }
+        layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4); marginEnd = dp(4) }
+    }
+
+    private fun launch(i: Intent) {
+        try { startActivity(i) } catch (e: Exception) { Toast.makeText(this, "Réglage indisponible sur ce téléphone", Toast.LENGTH_SHORT).show() }
+    }
+
+    // ---------- Écran de la clé Groq ----------
+    private fun showKeyScreen() {
+        screen = 0
+        val r = root()
+        r.addView(HudHeaderView(this), LinearLayout.LayoutParams(-1, dp(96)))
+        r.addView(OrbView(this), LinearLayout.LayoutParams(-1, 0, 1f))
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), 0, dp(24), dp(16)) }
+        box.addView(TextView(this).apply {
+            text = "CLÉ API GROQ"; setTextColor(CYAN); textSize = 16f; letterSpacing = 0.2f
+            typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(6))
+        })
+        box.addView(TextView(this).apply {
+            text = "Collez votre clé pour activer Jarvis."; setTextColor(Color.argb(200, 170, 205, 210))
+            gravity = Gravity.CENTER; textSize = 13f; setPadding(0, 0, 0, dp(12))
+        })
+        val et = field("gsk_...", true).apply { setText(prefs.getString("groq_key", "") ?: "") }
+        box.addView(et)
+        box.addView(TextView(this).apply {
+            text = "ACTIVER"; gravity = Gravity.CENTER; setTextColor(Color.rgb(2, 20, 24)); textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.2f; background = capsule(CYAN, CYAN)
+            setOnClickListener {
+                val k = et.text.toString().trim()
+                if (!k.startsWith("gsk_") || k.length < 20) Toast.makeText(this@MainActivity, "Clé Groq invalide (elle commence par gsk_)", Toast.LENGTH_LONG).show()
+                else {
+                    prefs.edit().putString("groq_key", k).putBoolean("offline_only", false).remove("groq_model").apply()
+                    JarvisService.instance?.reloadSettings()
+                    if (!prefs.getBoolean("setup_done", false)) showSettings() else showMain()
+                }
+            }
+            layoutParams = LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(14) }
+        })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0) }
+        row.addView(chip("OBTENIR UNE CLÉ") { launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://console.groq.com/keys"))) })
+        row.addView(chip("SANS CLÉ (HORS LIGNE)") {
+            prefs.edit().putBoolean("offline_only", true).apply()
+            JarvisService.instance?.reloadSettings()
+            if (!prefs.getBoolean("setup_done", false)) showSettings() else showMain()
+        })
+        box.addView(row)
+        r.addView(ScrollView(this).apply { addView(box) }, LinearLayout.LayoutParams(-1, 0, 1.4f))
+        setContentView(r)
+    }
+
+    // ---------- Réglages : tout ce qu'il faut pour que Jarvis réponde partout, comme Siri ----------
+    private fun granted(vararg p: String) = p.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    private fun reqPerms(vararg p: String) { requestPermissions(p.toList().toTypedArray(), 7) }
+
+    private fun settingRow(title: String, desc: String, ok: Boolean, action: String, okLabel: String = "✔ OK", onClick: () -> Unit): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(10), dp(10), dp(10))
+            background = capsule(Color.argb(150, 4, 26, 30), if (ok) Color.argb(160, 43, 224, 232) else Color.argb(200, 255, 170, 60), 1.2f)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+        }
+        val txt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        txt.addView(TextView(this).apply { text = title; setTextColor(Color.WHITE); textSize = 14f; typeface = Typeface.DEFAULT_BOLD })
+        txt.addView(TextView(this).apply { text = desc; setTextColor(Color.argb(190, 150, 200, 205)); textSize = 11f })
+        row.addView(txt, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(TextView(this).apply {
+            text = if (ok) okLabel else action
+            setTextColor(if (ok) CYAN else Color.rgb(2, 20, 24)); textSize = 11f; typeface = Typeface.MONOSPACE; letterSpacing = 0.08f
+            gravity = Gravity.CENTER; setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = if (ok) capsule(Color.argb(60, 43, 224, 232), Color.argb(120, 43, 224, 232), 1f) else capsule(CYAN, CYAN, 1f)
+            setOnClickListener { onClick() }
+        })
+        return row
+    }
+
+    private fun toggleRow(title: String, desc: String, key: String, def: Boolean): View {
+        val on = prefs.getBoolean(key, def)
+        return settingRow(title, desc, on, "OFF", "✔ ON") {
+            prefs.edit().putBoolean(key, !on).apply()
+            JarvisService.instance?.reloadSettings()
+            if (key == "bg_enabled" && !on) ensureService()
+            showSettings()
+        }
+    }
+
+    private fun showSettings() {
+        screen = 2
+        val r = root()
+        r.addView(HudHeaderView(this), LinearLayout.LayoutParams(-1, dp(96)))
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(20)) }
+        box.addView(TextView(this).apply {
+            text = "RÉGLAGES"; setTextColor(CYAN); textSize = 15f; letterSpacing = 0.2f; typeface = Typeface.MONOSPACE; setPadding(dp(6), 0, 0, dp(2))
+        })
+        box.addView(TextView(this).apply {
+            text = "Activez ce qui est en orange pour que Jarvis réponde partout, même application fermée ou écran verrouillé."
+            setTextColor(Color.argb(200, 170, 205, 210)); textSize = 12f; setPadding(dp(6), 0, dp(6), dp(10))
+        })
+        box.addView(settingRow("Micro", "Pour vous entendre", granted(Manifest.permission.RECORD_AUDIO), "ACTIVER") { reqPerms(Manifest.permission.RECORD_AUDIO) })
+        if (Build.VERSION.SDK_INT >= 33)
+            box.addView(settingRow("Notifications", "Affiche que Jarvis est à l'écoute", granted(Manifest.permission.POST_NOTIFICATIONS), "ACTIVER") { reqPerms(Manifest.permission.POST_NOTIFICATIONS) })
+        box.addView(settingRow("Bulle Jarvis par-dessus les apps", "Petite orbe en bas de l'écran, comme Siri", Settings.canDrawOverlays(this), "ACTIVER") {
+            launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        })
+        box.addView(settingRow("Batterie sans restriction", "Garde l'écoute en arrière-plan",
+            (getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName), "ACTIVER") {
+            launch(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        })
+        box.addView(settingRow("Accessibilité", "Lire l'écran, toucher, écrire à votre place", JarvisAccessibilityService.instance != null, "ACTIVER") {
+            launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        })
+        box.addView(settingRow("Tous les fichiers", "Chercher PDF, photos, documents", Environment.isExternalStorageManager(), "ACTIVER") {
+            try { startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))) }
+            catch (e: Exception) { launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+        })
+        val bundle = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS,
+            Manifest.permission.READ_SMS, Manifest.permission.READ_CALENDAR, Manifest.permission.ACCESS_FINE_LOCATION)
+        box.addView(settingRow("Contacts, appels, SMS, agenda, position", "Pour appeler, écrire, lire l'agenda, la météo ici",
+            granted(*bundle), "ACTIVER") { reqPerms(*bundle) })
+        box.addView(settingRow("Modifier les réglages système", "Luminosité", Settings.System.canWrite(this), "ACTIVER") {
+            launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
+        })
+        box.addView(toggleRow("Écoute en arrière-plan", "Continue quand vous quittez l'app", "bg_enabled", true))
+        box.addView(toggleRow("Écouter écran éteint", "Garde le processeur éveillé (consomme plus de batterie)", "wakelock", true))
+        box.addView(toggleRow("Couper les bips du micro", "Coupe aussi les sons de notification pendant l'écoute", "mute_beeps", true))
+
+        val rate = prefs.getFloat("tts_rate", 1.0f)
+        box.addView(TextView(this).apply {
+            text = "VITESSE DE LA VOIX"; setTextColor(Color.argb(200, 130, 215, 225)); textSize = 11f; typeface = Typeface.MONOSPACE
+            letterSpacing = 0.15f; setPadding(dp(8), dp(8), 0, dp(4))
+        })
+        val speed = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        for ((label, v) in listOf("LENTE" to 0.85f, "NORMALE" to 1.0f, "RAPIDE" to 1.2f)) {
+            speed.addView(chip(label, Math.abs(rate - v) < 0.01f) { prefs.edit().putFloat("tts_rate", v).apply(); showSettings() })
+        }
+        box.addView(speed)
+
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(6)) }
+        actions.addView(chip("CLÉ API") { showKeyScreen() })
+        actions.addView(chip("TEST") { prefs.edit().putBoolean("setup_done", true).apply(); showMain(); JarvisService.instance?.diagnose() })
+        box.addView(actions)
+        box.addView(TextView(this).apply {
+            text = "TERMINER"; gravity = Gravity.CENTER; setTextColor(Color.rgb(2, 20, 24)); textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.2f; background = capsule(CYAN, CYAN)
+            setOnClickListener { prefs.edit().putBoolean("setup_done", true).apply(); showMain() }
+            layoutParams = LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(6) }
+        })
+        r.addView(ScrollView(this).apply { addView(box) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(r)
+    }
+
+    // ---------- Écran principal ----------
+    private fun showMain() {
+        screen = 1
+        val r = root()
+        r.addView(HudHeaderView(this), LinearLayout.LayoutParams(-1, dp(96)))
+        mode = TextView(this).apply {
+            gravity = Gravity.CENTER; textSize = 11f; typeface = Typeface.MONOSPACE; letterSpacing = 0.06f
+            setPadding(dp(12), dp(6), dp(12), 0)
+        }
+        r.addView(mode)
+        orb = OrbView(this).apply { onCore = { toggleVoice() } }
+        r.addView(orb, LinearLayout.LayoutParams(-1, 0, 2.2f))
+        feed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(4)) }
+        scroll = ScrollView(this).apply {
+            addView(feed); isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(24)); isVerticalScrollBarEnabled = false
+        }
+        r.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(2))
+        }
+        input = field("Écrivez une commande…").apply { maxLines = 3 }
+        row.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(SendButton(this).apply { setOnClickListener { sendTyped() } },
+            LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginStart = dp(8) })
+        r.addView(row)
+
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4)) }
+        bar.addView(chip("RÉGLAGES") { showSettings() })
+        bar.addView(chip("TEST") {
+            val s = JarvisService.instance
+            if (s == null) Toast.makeText(this, "Jarvis démarre, réessayez dans un instant", Toast.LENGTH_SHORT).show() else s.diagnose()
+        })
+        r.addView(bar)
+        setContentView(r)
+        if (Bus.history().isEmpty()) Bus.post(Ev.Msg("Systèmes en ligne. Dites « Jarvis » quand vous voulez, même application fermée. Touchez le cœur de l'orbe pour parler sans dire Jarvis.", false))
+        renderAll(); applyState(); ensureService()
+    }
+
+    private fun sendTyped() {
+        val t = input.text.toString()
+        if (t.isBlank()) return
+        val s = JarvisService.instance
+        if (s == null) { ensureService(); Toast.makeText(this, "Jarvis démarre, réessayez dans un instant", Toast.LENGTH_SHORT).show(); return }
+        input.setText(""); s.submit(t)
+    }
+
+    private fun toggleVoice() {
+        val s = JarvisService.instance
+        if (s == null) { ensureService(); Toast.makeText(this, "Jarvis démarre, touchez de nouveau dans un instant", Toast.LENGTH_SHORT).show() }
+        else s.toggleVoiceMode()
+    }
+
+    private fun applyState() {
+        if (screen != 1 || !::orb.isInitialized) return
+        orb.thinking = Bus.thinking; orb.listening = Bus.listening; orb.standby = Bus.standby && !Bus.voiceMode
+        val on = isOnline() && !(prefs.getString("groq_key", "") ?: "").isBlank() && !prefs.getBoolean("offline_only", false)
+        val l1 = when {
+            Bus.thinking -> "● JE RÉFLÉCHIS…"
+            Bus.speaking -> "● JARVIS PARLE"
+            on -> "● EN LIGNE · GROQ"
+            else -> "● HORS LIGNE · COMMANDES DU TÉLÉPHONE"
+        }
+        val l2 = when {
+            Bus.voiceMode -> "MODE VOCAL · parlez sans dire Jarvis (touchez le cœur pour arrêter)"
+            Bus.standby -> "À L'ÉCOUTE · dites « Jarvis », même application fermée"
+            else -> "écoute arrêtée · touchez le cœur de l'orbe"
+        }
+        mode.text = l1 + "\n" + l2
+        mode.setTextColor(if (on || Bus.standby) CYAN else Color.rgb(255, 170, 60))
+    }
+
+    // ---------- Conversation ----------
+    private fun renderAll() { feed.removeAllViews(); for (e in Bus.history()) render(e, true) }
+
+    private fun render(ev: Ev, replay: Boolean) {
+        when (ev) {
+            is Ev.Msg -> if (ev.status) addStatus(ev.text) else addRow(bubble(if (ev.user) ev.text else TextClean.plain(ev.text), ev.user), ev.user)
+            is Ev.Card -> addCard(ev.title, ev.body, ev.math)
+            is Ev.Code -> addCodeCard(ev.name, ev.code, ev.uri)
+            is Ev.Pics -> addImages(ev.srcs)
+            is Ev.Video -> if (!replay) showVideo(ev.src)
+        }
+    }
+
+    private fun addRow(v: View, user: Boolean) {
+        v.layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
+            gravity = if (user) Gravity.END else Gravity.START
+            bottomMargin = dp(8); if (user) marginStart = dp(56) else marginEnd = dp(56)
+        }
+        feed.addView(v); scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun addStatus(t: String) = addRow(TextView(this).apply {
+        text = t; textSize = 11f; typeface = Typeface.MONOSPACE; setTextColor(Color.argb(190, 120, 200, 210))
+    }, false)
+
+    private fun bubble(t: String, user: Boolean) = TextView(this).apply {
+        text = t; textSize = 14.5f; setTextIsSelectable(true)
+        setTextColor(if (user) Color.WHITE else Color.rgb(195, 246, 250))
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        background = if (user) bubbleShape(Color.argb(150, 14, 110, 130), CYAN)
+                     else bubbleShape(Color.argb(215, 5, 26, 30), Color.argb(110, 43, 224, 232))
+    }
+
+    private fun copyText(t: String) {
+        (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("jarvis", t))
+        Toast.makeText(this, "Copié", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun cardBox(title: String): LinearLayout {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(8))
+            background = bubbleShape(Color.argb(225, 4, 22, 27), Color.argb(170, 43, 224, 232))
+        }
+        box.addView(TextView(this).apply {
+            text = title; setTextColor(CYAN); textSize = 10.5f; typeface = Typeface.MONOSPACE
+            letterSpacing = 0.18f; setPadding(0, 0, 0, dp(6))
+        })
+        return box
+    }
+
+    private fun addFull(v: View) {
+        v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+        feed.addView(v); scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    /** Carte de résultat : calculs (lignes de résultat en gras), météo, devises, agenda, recherche web (liens cliquables). */
+    private fun addCard(title: String, body: String, math: Boolean) {
+        val box = cardBox(title)
+        val tv = TextView(this).apply {
+            typeface = Typeface.MONOSPACE; textSize = if (math) 16f else 13f
+            setTextColor(Color.rgb(205, 245, 250)); setLineSpacing(0f, 1.15f)
+        }
+        if (math) {
+            val sb = SpannableStringBuilder()
+            val lines = body.split("\n")
+            val key = Regex("^(x₁|x₂|x =|S =|X₁|X₂)")
+            lines.forEachIndexed { n, l ->
+                val st = sb.length
+                sb.append(l)
+                if (n == lines.lastIndex || key.containsMatchIn(l)) {
+                    sb.setSpan(StyleSpan(Typeface.BOLD), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(ForegroundColorSpan(Color.WHITE), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                if (n < lines.lastIndex) sb.append("\n")
+            }
+            tv.text = sb
+        } else {
+            tv.text = body
+            Linkify.addLinks(tv, Linkify.WEB_URLS)
+            tv.setLinkTextColor(CYAN); tv.movementMethod = LinkMovementMethod.getInstance()
+        }
+        box.addView(tv)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(0, dp(6), 0, 0) }
+        row.addView(chip("COPIER") { copyText(body) })
+        box.addView(row)
+        addFull(box)
+    }
+
+    /** Carte de code : petit champ défilant avec COPIER et PARTAGER. Le fichier est déjà enregistré. */
+    private fun addCodeCard(name: String, code: String, uri: Uri?) {
+        val box = cardBox("CODE · $name")
+        val codeTv = TextView(this).apply {
+            text = code; typeface = Typeface.MONOSPACE; textSize = 12f
+            setTextColor(Color.rgb(190, 245, 215)); setTextIsSelectable(true); setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val sv = ScrollView(this).apply {
+            addView(HorizontalScrollView(this@MainActivity).apply { addView(codeTv) })
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.rgb(1, 9, 11)); setStroke(dp(1), Color.argb(90, 43, 224, 232)) }
+        }
+        box.addView(sv, LinearLayout.LayoutParams(-1, minOf(dp(210), dp(28 + 17 * code.lines().size))))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(0, dp(8), 0, 0) }
+        row.addView(chip("COPIER") { copyText(code) })
+        if (uri != null) row.addView(chip("PARTAGER") {
+            launch(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+        })
+        box.addView(row)
+        addFull(box)
+    }
+
+    // ---------- Images : affichage, plein écran, enregistrement ----------
+    private fun addImages(srcs: List<String>) {
+        val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val hs = HorizontalScrollView(this).apply { addView(strip) }
+        addRow(hs, false)
+        for (src in srcs) {
+            val iv = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, dp(22).toFloat()) }
+                }
+                clipToOutline = true
+            }
+            strip.addView(iv, LinearLayout.LayoutParams(dp(150), dp(150)).apply { marginEnd = dp(8) })
+            Thread {
+                try {
+                    val bmp = Services.loadBitmap(src, if (src.startsWith("http")) 1 else 4)
+                    if (bmp != null) runOnUiThread { iv.setImageBitmap(bmp); iv.setOnClickListener { showImage(bmp) } }
+                    else runOnUiThread { markImageFailed(strip, iv) }
+                } catch (e: Exception) { runOnUiThread { markImageFailed(strip, iv) } }
+            }.start()
+        }
+    }
+
+    private fun markImageFailed(strip: LinearLayout, iv: ImageView) {
+        val i = strip.indexOfChild(iv)
+        if (i < 0) return
+        strip.removeViewAt(i)
+        strip.addView(TextView(this).apply {
+            text = "Image indisponible.\nRéessayez dans quelques secondes."; textSize = 12f
+            setTextColor(Color.argb(200, 255, 170, 60)); setPadding(dp(8), dp(8), dp(8), dp(8))
+        }, i)
+    }
+
+    private fun showImage(bmp: Bitmap) {
+        val d = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val fl = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        fl.addView(ImageView(this).apply { setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_CENTER }, FrameLayout.LayoutParams(-1, -1))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        row.addView(chip("ENREGISTRER") {
+            Thread {
+                val u = try { Services.saveImage(this@MainActivity, bmp, "jarvis_${System.currentTimeMillis()}.jpg") } catch (e: Exception) { null }
+                runOnUiThread { Toast.makeText(this@MainActivity, if (u != null) "Enregistrée dans Galerie > Jarvis" else "Échec de l'enregistrement", Toast.LENGTH_LONG).show() }
+            }.start()
+        })
+        row.addView(chip("FERMER") { d.dismiss() })
+        fl.addView(row, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(48) })
+        d.setContentView(fl); d.show()
+    }
+
+    // ---------- Vidéo ----------
+    private fun showVideo(src: String) {
+        if (src.contains("youtube.com") || src.contains("youtu.be")) { launch(Intent(Intent.ACTION_VIEW, Uri.parse(src))); return }
+        val d = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val vv = VideoView(this)
+        val mc = MediaController(this); mc.setAnchorView(vv); vv.setMediaController(mc)
+        vv.setVideoURI(Uri.parse(if (src.startsWith("/")) "file://$src" else src))
+        vv.setOnPreparedListener { it.start() }
+        vv.setOnErrorListener { _, _, _ -> Toast.makeText(this, "Lecture de la vidéo impossible", Toast.LENGTH_LONG).show(); true }
+        val fl = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        fl.addView(vv, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        fl.addView(chip("FERMER") { vv.stopPlayback(); d.dismiss() },
+            FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { topMargin = dp(40); marginEnd = dp(16) })
+        d.setContentView(fl); d.setOnDismissListener { vv.stopPlayback() }
+        d.show()
+    }
+}
