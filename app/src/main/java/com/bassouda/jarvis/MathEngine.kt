@@ -243,14 +243,119 @@ object MathEngine {
         return lines.joinToString("\n")
     }
 
+
+    /**
+     * Recherche numérique approchée. Les valeurs candidates sont toujours
+     * substituées dans l'équation d'origine avant d'être acceptées.
+     * Cette recherche ne prouve jamais qu'une équation n'a aucune solution.
+     */
+    private fun numericalRoots(f: (Double) -> Double): List<Double> {
+        val roots = ArrayList<Double>()
+        fun valid(x: Double): Boolean {
+            if (!x.isFinite() || abs(x) > 1.0e6) return false
+            val y = f(x)
+            if (!y.isFinite()) return false
+            val scale = max(1.0, max(abs(f(x - 1.0)), abs(f(x + 1.0))))
+            return abs(y) <= 1.0e-7 * scale
+        }
+        fun add(x: Double) {
+            if (valid(x) && roots.none { abs(it - x) <= 1.0e-5 * max(1.0, abs(x)) }) roots.add(x)
+        }
+
+        // Changements de signe : dichotomie pour affiner les racines.
+        val low = -100.0
+        val high = 100.0
+        val steps = 4000
+        var x0 = low
+        var y0 = f(x0)
+        for (i in 1..steps) {
+            val x1 = low + (high - low) * i / steps
+            val y1 = f(x1)
+            if (y0.isFinite() && y1.isFinite()) {
+                if (abs(y0) < 1.0e-9) add(x0)
+                if ((y0 < 0.0 && y1 > 0.0) || (y0 > 0.0 && y1 < 0.0)) {
+                    var lo = x0
+                    var hi = x1
+                    var flo = y0
+                    repeat(80) {
+                        val mid = (lo + hi) / 2.0
+                        val fm = f(mid)
+                        if (!fm.isFinite()) return@repeat
+                        if (abs(fm) < 1.0e-12) {
+                            lo = mid
+                            hi = mid
+                        } else if ((flo < 0.0 && fm > 0.0) || (flo > 0.0 && fm < 0.0)) {
+                            hi = mid
+                        } else {
+                            lo = mid
+                            flo = fm
+                        }
+                    }
+                    add((lo + hi) / 2.0)
+                }
+            }
+            x0 = x1
+            y0 = y1
+        }
+        if (y0.isFinite() && abs(y0) < 1.0e-9) add(high)
+
+        // Départs multiples de Newton : utiles pour certaines racines tangentes.
+        val starts = listOf(-100.0, -20.0, -5.0, -2.0, -1.0, -0.5, 0.0,
+            0.5, 1.0, 2.0, 5.0, 20.0, 100.0)
+        for (start in starts) {
+            var x = start
+            for (iteration in 0 until 80) {
+                val y = f(x)
+                if (!y.isFinite()) break
+                if (abs(y) < 1.0e-10) {
+                    add(x)
+                    break
+                }
+                val h = max(1.0e-6, abs(x) * 1.0e-6)
+                val left = f(x - h)
+                val right = f(x + h)
+                if (!left.isFinite() || !right.isFinite()) break
+                val derivative = (right - left) / (2.0 * h)
+                if (!derivative.isFinite() || abs(derivative) < 1.0e-12) break
+                val next = x - y / derivative
+                if (!next.isFinite() || abs(next) > 1.0e6) break
+                if (abs(next - x) < 1.0e-10) {
+                    x = next
+                    add(x)
+                    break
+                }
+                x = next
+            }
+        }
+        return roots.sorted()
+    }
+
+    private fun numericalEquation(f: (Double) -> Double): String? {
+        val roots = numericalRoots(f)
+        if (roots.isEmpty()) return null
+        val checks = roots.map { x ->
+            abs(f(x)) <= 1.0e-7 * max(1.0, max(abs(f(x - 1.0)), abs(f(x + 1.0))))
+        }
+        if (checks.any { !it }) return null
+        return buildString {
+            append("Recherche numérique approchée. Chaque valeur a été vérifiée dans l'équation d'origine.\\n")
+            append("Solutions réelles approchées : ")
+            append(roots.joinToString(" ; ") { "x ≈ " + fmt(it) })
+            append("\\nVérification : ")
+            append(roots.joinToString(" ; ") { "f(" + fmt(it) + ") ≈ " + fmt(f(it)) })
+        }
+    }
+
     private fun equation(l: List<T>, r: List<T>): String? {
         fun f(x: Double) = eval(l, x) - (if (r.isEmpty()) 0.0 else eval(r, x))
         val f0 = f(0.0); val f1 = f(1.0); val fm = f(-1.0)
         if (listOf(f0, f1, fm).any { it.isNaN() || it.isInfinite() }) return null
         val a = (f1 + fm) / 2 - f0; val b = (f1 - fm) / 2; val c = f0
         val tol = 1e-7 * max(1.0, abs(f0) + abs(f1) + abs(fm))
-        if (abs(f(2.0) - (4 * a + 2 * b + c)) > tol * 4 || abs(f(-3.0) - (9 * a - 3 * b + c)) > tol * 9)
-            return biquadratic(::f) ?: "Je sais résoudre les équations du premier degré, du second degré et les équations bicarrées."
+        if (abs(f(2.0) - (4 * a + 2 * b + c)) > tol * 4 || abs(f(-3.0) - (9 * a - 3 * b + c)) > tol * 9) {
+            return biquadratic(::f) ?: numericalEquation(::f)
+                ?: "Je ne peux pas résoudre cette équation de façon fiable pour le moment. Je préfère ne pas inventer de résultat."
+        }
         val lines = ArrayList<String>()
         lines.add(poly(a, b, c) + " = 0")
         if (abs(a) < 1e-12) {
