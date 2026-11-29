@@ -68,7 +68,7 @@ object PhysicsEngine {
 
     fun solve(raw: String): String? {
         val s = norm(raw)
-        if (!has(s, "physique|force|poids|masse|acceleration|vitesse|distance|deplacement|temps|duree|hauteur|energie|travail|puissance|pression|densite|volume|tension|intensite|resistance|frequence|periode|gravite|gravitation|champ|newton|einstein|relativite|charge|coulomb|electrique|lumiere|quantite de mouvement")) return null
+        if (!has(s, "physique|force|poids|masse|acceleration|vitesse|distance|deplacement|temps|duree|hauteur|energie|travail|puissance|pression|densite|volume|tension|intensite|resistance|frequence|periode|gravite|gravitation|champ|newton|einstein|relativite|charge|coulomb|electrique|lumiere|inertie|action reaction|quantite de mouvement")) return null
 
         val m1 = kilograms(read(s, "masse 1|masse1|m1"))
         val m2 = kilograms(read(s, "masse 2|masse2|m2"))
