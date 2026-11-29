@@ -28,7 +28,7 @@ object BiologyEngine {
             w.isNotEmpty() && Regex("(^|\\\\s)" + Regex.escape(w) + "($|\\\\s)").containsMatchIn(s)
         }
 
-    private fun section(title: String, body: String): String = "$title\\n$body"
+    private fun section(title: String, body: String): String = "$title\n$body"
 
     private fun genetics(raw: String): String? {
         val match = Regex("\\b([A-Za-z]{2})\\s*(?:x|×|/|\\*)\\s*([A-Za-z]{2})\\b").find(raw)
@@ -55,19 +55,19 @@ object BiologyEngine {
         fun percent(n: Int) = (n * 25).toString() + " %"
         val genotypeText = counts.entries.joinToString(", ") { "${it.key} : ${it.value}/4" }
         return buildString {
-            append("Croisement génétique : $p1 × $p2\\n")
-            append("Gamètes du parent 1 : ${gametes1.joinToString(" et ")}.\\n")
-            append("Gamètes du parent 2 : ${gametes2.joinToString(" et ")}.\\n")
-            append("Génotypes possibles : $genotypeText.\\n")
-            append("Phénotype dominant : ${percent(dominant)}.\\n")
-            append("Phénotype récessif : ${percent(recessive)}.\\n")
+            append("Croisement génétique : $p1 × $p2\n")
+            append("Gamètes du parent 1 : ${gametes1.joinToString(" et ")}.\n")
+            append("Gamètes du parent 2 : ${gametes2.joinToString(" et ")}.\n")
+            append("Génotypes possibles : $genotypeText.\n")
+            append("Phénotype dominant : ${percent(dominant)}.\n")
+            append("Phénotype récessif : ${percent(recessive)}.\n")
             append("Hypothèses : un seul gène, deux allèles, dominance complète et transmission mendélienne classique.")
         }
     }
 
     fun solve(raw: String): String? {
         val s = norm(raw)
-        val biologyWords = "biologie|biologique|vivant|etre vivant|organisme|organismes|cellule|cellules|cytoplasme|membrane|noyau|organite|organites|mitochondrie|mitochondries|ribosome|ribosomes|adn|arn|gene|genes|genetique|chromosome|chromosomes|heredite|allele|alleles|genotype|phenotype|mendel|mitose|meiose|division cellulaire|reproduction|fecondation|gamete|gametes|anatomie|organe|organes|appareil|systeme nerveux|photosynthese|respiration cellulaire|ecosysteme|ecosystemes|ecologie|evolution|bacterie|bacteries|virus|champignon|champignons|plante|vegetal|animal|tissu|tissus|sang|coeur|poumon|cerveau|digestion|immunitaire|enzyme|enzymes|proteine|proteines|nutrition|classification|espece|especes|racine|feuille|fleur|graine|pollinisation|hormone|hormones|rein|reins|muscle|squelette|os|neurone|anticorps|microbe|microorganisme|microorganismes|biodiversite|selection naturelle|fossile|fossiles|adaptation|respiration|circulation|reproduction"
+        val biologyWords = "biologie|biologique|vivant|etre vivant|organisme|organismes|cellule|cellules|cytoplasme|membrane|noyau|organite|organites|mitochondrie|mitochondries|ribosome|ribosomes|adn|arn|gene|genes|genetique|chromosome|chromosomes|heredite|allele|alleles|genotype|phenotype|mendel|mitose|meiose|division cellulaire|reproduction|fecondation|gamete|gametes|anatomie|organe|organes|appareil|systeme nerveux|photosynthese|respiration cellulaire|ecosysteme|ecosystemes|ecologie|evolution|bacterie|bacteries|virus|champignon|champignons|plante|vegetal|animal|tissu|tissus|sang|coeur|poumon|cerveau|digestion|immunitaire|enzyme|enzymes|proteine|proteines|nutrition|classification|espece|especes|racine|feuille|fleur|graine|pollinisation|hormone|hormones|rein|reins|muscle|squelette|os|neurone|anticorps|microbe|microorganisme|microorganismes|biodiversite|selection naturelle|fossile|fossiles|adaptation|respiration|circulation|reproduction|mutation|mutations|vaccin|vaccination|sante|maladie|maladies|fermentation|animal|animaux|zoologie|botanique|fleur|pollinisation"
         if (!has(s, biologyWords)) return null
 
         genetics(raw)?.let { return it }
@@ -388,6 +388,63 @@ Niveaux classiques, du plus large au plus précis :
 domaine → règne → embranchement → classe → ordre → famille → genre → espèce.
 
 Le nom scientifique d'une espèce est binomial : nom du genre avec une majuscule, suivi de l'épithète spécifique en minuscule.""".trim())
+        }
+
+        if (has(s, "vaccin|vaccination")) {
+            return section("Vaccination et mémoire immunitaire", """
+Un vaccin entraîne le système immunitaire à reconnaître un agent infectieux ou une partie de celui-ci, sans provoquer la maladie visée dans les conditions normales d'utilisation.
+
+Après vaccination, le système immunitaire peut développer une mémoire : lors d'une rencontre ultérieure avec l'agent ciblé, la réponse peut être plus rapide et plus efficace.
+
+Les vaccins ne sont pas des antibiotiques. Les antibiotiques agissent contre certaines bactéries, pas contre les virus.""".trim())
+        }
+
+        if (has(s, "mutation|mutations")) {
+            return section("Mutations génétiques", """
+Une mutation est une modification de la séquence de l'ADN.
+
+À retenir :
+• Elle peut apparaître spontanément lors de la réplication de l'ADN ou être favorisée par certains agents mutagènes.
+• Elle peut être sans effet, défavorable ou parfois avantageuse selon le contexte.
+• Une mutation présente dans une cellule à l'origine des gamètes peut être transmise à la descendance ; une mutation limitée à une cellule du corps n'est généralement pas héréditaire.
+• Les mutations contribuent à la diversité génétique.""".trim())
+        }
+
+        if (has(s, "fermentation")) {
+            return section("Fermentation", """
+La fermentation est une voie métabolique qui permet à certaines cellules de produire une quantité limitée d'ATP sans utiliser la chaîne respiratoire aérobie.
+
+Exemples :
+• Fermentation lactique : produit notamment du lactate ; elle intervient dans certaines bactéries et dans les muscles lorsque l'apport en dioxygène ne suffit pas aux besoins.
+• Fermentation alcoolique : réalisée par certaines levures ; elle produit de l'éthanol et du dioxyde de carbone.
+
+La fermentation est utilisée dans la fabrication de certains aliments, comme le pain et des produits laitiers fermentés.""".trim())
+        }
+
+        if (has(s, "animal|animaux|zoologie")) {
+            return section("Les animaux", """
+Les animaux sont des organismes eucaryotes pluricellulaires qui se nourrissent de matière organique et dont les cellules ne possèdent pas de paroi de cellulose.
+
+Grandes caractéristiques :
+• Les cellules sont organisées en tissus chez la plupart des animaux.
+• Beaucoup d'animaux peuvent se déplacer au moins à un stade de leur vie.
+• Ils possèdent des modes de reproduction variés, souvent sexués.
+• Ils présentent une grande diversité de formes, de modes de vie et d'adaptations.
+
+On distingue notamment les vertébrés (avec colonne vertébrale) et de nombreux groupes d'invertébrés.""".trim())
+        }
+
+        if (has(s, "botanique|fleur|pollinisation|graine|germination")) {
+            return section("Reproduction des plantes à fleurs", """
+La fleur est l'organe de reproduction des angiospermes.
+
+• Étamines : parties reproductrices mâles qui produisent le pollen.
+• Pistil : partie reproductrice femelle comprenant notamment le stigmate, le style et l'ovaire.
+• Pollinisation : transfert du pollen vers le stigmate.
+• Fécondation : fusion des cellules reproductrices.
+• Après la fécondation, l'ovule devient généralement une graine et l'ovaire se transforme en fruit.
+
+La germination commence lorsque la graine placée dans des conditions favorables reprend son développement.""".trim())
         }
 
         if (has(s, "virus|virale|microbe|microorganisme|microorganismes|champignon|champignons")) {
