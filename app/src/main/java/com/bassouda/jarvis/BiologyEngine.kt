@@ -67,7 +67,7 @@ object BiologyEngine {
 
     fun solve(raw: String): String? {
         val s = norm(raw)
-        val biologyWords = "biologie|biologique|vivant|etre vivant|organisme|organismes|cellule|cellules|cytoplasme|membrane|noyau|organite|organites|mitochondrie|mitochondries|ribosome|ribosomes|adn|arn|gene|genes|genetique|chromosome|chromosomes|heredite|allele|alleles|genotype|phenotype|mendel|mitose|meiose|division cellulaire|reproduction|fecondation|gamete|gametes|anatomie|organe|organes|appareil|systeme nerveux|photosynthese|respiration cellulaire|ecosysteme|ecosystemes|ecologie|evolution|bacterie|bacteries|virus|champignon|champignons|plante|vegetal|animal|tissu|tissus|sang|coeur|poumon|cerveau|digestion|immunitaire|enzyme|enzymes|proteine|proteines|nutrition|classification|espece|especes|racine|feuille|fleur|graine|pollinisation|hormone|hormones|rein|reins|muscle|squelette|os|neurone|anticorps|microbe|microorganisme|microorganismes|biodiversite|selection naturelle|fossile|fossiles|adaptation|respiration|circulation|reproduction|mutation|mutations|vaccin|vaccination|sante|maladie|maladies|fermentation|animal|animaux|zoologie|botanique|fleur|pollinisation"
+        val biologyWords = "biologie|biologique|vivant|etre vivant|organisme|organismes|cellule|cellules|cytoplasme|membrane|noyau|organite|organites|mitochondrie|mitochondries|chloroplaste|chloroplastes|chlorophylle|vacuole|vacuoles|ribosome|ribosomes|adn|arn|gene|genes|genetique|chromosome|chromosomes|heredite|allele|alleles|genotype|phenotype|mendel|mitose|meiose|division cellulaire|reproduction|fecondation|gamete|gametes|anatomie|organe|organes|appareil|systeme nerveux|photosynthese|respiration cellulaire|ecosysteme|ecosystemes|ecologie|evolution|bacterie|bacteries|virus|champignon|champignons|plante|vegetal|animal|tissu|tissus|sang|coeur|poumon|cerveau|digestion|immunitaire|enzyme|enzymes|proteine|proteines|nutrition|classification|espece|especes|racine|feuille|fleur|graine|pollinisation|hormone|hormones|rein|reins|muscle|squelette|os|neurone|anticorps|microbe|microorganisme|microorganismes|biodiversite|selection naturelle|fossile|fossiles|adaptation|respiration|respiratoire|digestif|cardiovasculaire|urinaire|endocrinien|osseux|immunite|circulation|reproduction|globule rouge|globules rouges|globule blanc|globules blancs|plaquette|plaquettes|xyleme|phloeme|seve|alveole|alveoles|mutation|mutations|vaccin|vaccination|sante|maladie|maladies|fermentation|animal|animaux|zoologie|botanique|fleur|pollinisation"
         if (!has(s, biologyWords)) return null
 
         genetics(raw)?.let { return it }
@@ -206,6 +206,18 @@ Notions essentielles :
 • Activité enzymatique : dépend notamment de la température, du pH et des concentrations en enzyme et en substrat.
 
 Une température ou un pH trop éloigné des conditions adaptées peut modifier la structure de l'enzyme et réduire son activité.""".trim())
+        }
+
+        if (has(s, "globule rouge|globules rouges|globule blanc|globules blancs|plaquette|plaquettes")) {
+            return section("Les éléments du sang", """
+Le sang est un tissu liquide qui circule dans les vaisseaux.
+
+• Plasma : partie liquide qui transporte notamment l'eau, les nutriments, les hormones et les déchets.
+• Globules rouges (érythrocytes) : transportent principalement le dioxygène grâce à l'hémoglobine.
+• Globules blancs (leucocytes) : participent à la défense immunitaire.
+• Plaquettes : fragments cellulaires qui participent à la coagulation et à l'arrêt des saignements.
+
+Les différents éléments du sang ont donc des rôles complémentaires.""".trim())
         }
 
         if (has(s, "coeur|sang|circulation|cardiovasculaire|vaisseau|artere|veine|capillaire")) {
