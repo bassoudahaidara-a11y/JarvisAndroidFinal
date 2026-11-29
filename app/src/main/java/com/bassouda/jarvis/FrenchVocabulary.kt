@@ -144,6 +144,47 @@ object FrenchVocabulary {
         Entry("variable dépendante", "La variable dépendante est le facteur mesuré pour observer l'effet d'une modification.", listOf("grandeur mesurée", "réponse observée"), "méthode scientifique"),
         Entry("unité internationale", "Une unité internationale est une unité appartenant au système international d'unités.", listOf("unité si", "unité du système international"), "méthode scientifique"),
         Entry("incertitude", "Une incertitude exprime la marge de doute associée à une mesure ou à un résultat.", listOf("marge d'erreur", "doute de mesure"), "méthode scientifique")
+,
+        Entry("polynôme", "Un polynôme est une somme finie de termes constitués de coefficients et de puissances entières positives ou nulles d'une variable.", listOf("expression polynomiale", "somme de monômes"), "mathématiques"),
+        Entry("discriminant", "Le discriminant d'une équation du second degré permet notamment de connaître le nombre de ses solutions réelles.", listOf("delta", "quantité b carré moins quatre ac"), "mathématiques"),
+        Entry("logarithme", "Le logarithme d'un nombre dans une base donnée est l'exposant auquel il faut élever cette base pour obtenir ce nombre.", listOf("log", "logarithme décimal", "logarithme népérien"), "mathématiques"),
+        Entry("suite numérique", "Une suite numérique est une liste ordonnée de nombres définis selon un rang entier.", listOf("suite de nombres", "termes successifs"), "mathématiques"),
+        Entry("suite arithmétique", "Une suite arithmétique est une suite où la différence entre deux termes consécutifs est constante.", listOf("suite à raison constante"), "mathématiques"),
+        Entry("suite géométrique", "Une suite géométrique est une suite où le quotient de deux termes consécutifs est constant lorsque ce quotient est défini.", listOf("suite à raison multiplicative"), "mathématiques"),
+        Entry("intervalle", "Un intervalle est un ensemble de nombres réels compris entre deux bornes, avec des bornes éventuellement incluses ou exclues.", listOf("ensemble entre deux bornes"), "mathématiques"),
+        Entry("asymptote", "Une asymptote est une droite dont une courbe se rapproche de plus en plus dans certaines conditions.", listOf("droite asymptotique"), "mathématiques"),
+
+        Entry("champ gravitationnel", "Le champ gravitationnel décrit la force gravitationnelle exercée par unité de masse en un point de l'espace.", listOf("champ de gravité", "intensité de pesanteur locale"), "physique"),
+        Entry("champ électrique", "Le champ électrique décrit la force électrique exercée par unité de charge positive en un point.", listOf("champ électrostatique"), "physique"),
+        Entry("charge électrique", "La charge électrique est une propriété de la matière responsable des interactions électriques.", listOf("quantité d'électricité", "charge positive ou négative"), "physique"),
+        Entry("conducteur", "Un conducteur est un matériau dans lequel des charges électriques peuvent se déplacer relativement facilement.", listOf("matériau conducteur", "bon conducteur"), "physique"),
+        Entry("isolant", "Un isolant est un matériau qui s'oppose fortement au déplacement des charges électriques.", listOf("matériau isolant", "mauvais conducteur"), "physique"),
+        Entry("circuit électrique", "Un circuit électrique est un ensemble de composants reliés permettant la circulation du courant lorsqu'il est fermé.", listOf("boucle électrique", "montage électrique"), "physique"),
+        Entry("résultante", "La résultante est la force unique équivalente à l'ensemble de plusieurs forces appliquées à un système.", listOf("somme vectorielle des forces", "force résultante"), "physique"),
+        Entry("poussée d'archimède", "La poussée d'Archimède est la force verticale dirigée vers le haut exercée par un fluide sur un corps immergé.", listOf("force de flottabilité", "poussée du fluide"), "physique"),
+        Entry("oscillation", "Une oscillation est une variation répétée d'un système autour d'une position ou d'un état d'équilibre.", listOf("mouvement oscillatoire", "variation périodique"), "physique"),
+
+        Entry("électron", "L'électron est une particule élémentaire portant une charge électrique négative.", listOf("particule négative", "électron atomique"), "chimie"),
+        Entry("proton", "Le proton est une particule portant une charge électrique positive et présente dans le noyau atomique.", listOf("particule positive du noyau"), "chimie"),
+        Entry("neutron", "Le neutron est une particule électriquement neutre présente dans le noyau atomique.", listOf("particule neutre du noyau"), "chimie"),
+        Entry("tableau périodique", "Le tableau périodique classe les éléments chimiques selon leur numéro atomique et leurs propriétés.", listOf("classification périodique", "tableau de Mendeleïev"), "chimie"),
+        Entry("réactif limitant", "Le réactif limitant est le réactif entièrement consommé en premier et qui fixe l'avancement maximal d'une réaction.", listOf("réactif consommé en premier", "réactif en défaut"), "chimie"),
+        Entry("rendement", "Le rendement d'une transformation compare la quantité réellement obtenue à la quantité théorique attendue.", listOf("rendement chimique", "rapport réel sur théorique"), "chimie"),
+        Entry("combustion", "Une combustion est une réaction chimique d'oxydation rapide qui libère généralement de l'énergie.", listOf("réaction de combustion", "brûlage"), "chimie"),
+        Entry("mélange homogène", "Un mélange homogène présente un aspect uniforme et ne permet pas de distinguer ses constituants à l'œil nu.", listOf("mélange uniforme", "solution homogène"), "chimie"),
+        Entry("mélange hétérogène", "Un mélange hétérogène présente plusieurs constituants ou phases que l'on peut distinguer.", listOf("mélange non uniforme", "plusieurs phases"), "chimie"),
+
+        Entry("protéine", "Une protéine est une molécule constituée d'une ou plusieurs chaînes d'acides aminés et assurant de nombreuses fonctions biologiques.", listOf("chaîne d'acides aminés", "protide"), "biologie"),
+        Entry("glucide", "Un glucide est une famille de molécules organiques comprenant notamment les sucres et l'amidon.", listOf("sucre", "hydrate de carbone"), "biologie"),
+        Entry("lipide", "Un lipide est une molécule organique généralement peu soluble dans l'eau, jouant notamment un rôle énergétique et structural.", listOf("matière grasse", "graisse"), "biologie"),
+        Entry("hormone", "Une hormone est un messager chimique produit par des cellules ou des organes et agissant sur des cellules cibles.", listOf("messager chimique", "signal hormonal"), "biologie"),
+        Entry("neurone", "Un neurone est une cellule spécialisée dans la réception, le traitement et la transmission de signaux nerveux.", listOf("cellule nerveuse"), "biologie"),
+        Entry("synapse", "Une synapse est une zone de communication entre un neurone et une autre cellule.", listOf("jonction neuronale", "zone de transmission nerveuse"), "biologie"),
+        Entry("chaîne alimentaire", "Une chaîne alimentaire représente les relations alimentaires successives entre des organismes d'un écosystème.", listOf("chaîne trophique", "relations alimentaires"), "biologie"),
+        Entry("producteur primaire", "Un producteur primaire fabrique sa matière organique à partir de matière minérale, généralement grâce à une source d'énergie.", listOf("organisme autotrophe", "producteur de matière organique"), "biologie"),
+        Entry("décomposeur", "Un décomposeur transforme la matière organique morte et contribue au recyclage des éléments dans l'écosystème.", listOf("organisme décomposeur", "recycleur de matière"), "biologie"),
+        Entry("homéostasie", "L'homéostasie est la capacité d'un organisme à maintenir relativement stables certaines caractéristiques de son milieu intérieur.", listOf("équilibre du milieu intérieur", "régulation interne"), "biologie")
+
     )
 
     private val orderedEntries = entries.sortedByDescending { it.word.length }
