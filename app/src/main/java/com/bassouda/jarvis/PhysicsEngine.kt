@@ -38,6 +38,8 @@ object PhysicsEngine {
         val massQ = read(s, "masse")
         val mass = massQ?.let { if (it.unit == "g") it.value/1000 else it.value }
         val acc = read(s, "acceleration")?.value
+        val initialSpeed = read(s, "vitesse initiale|vitesse de depart")?.value
+        val finalSpeed = read(s, "vitesse finale|vitesse a l'arrivee")?.value
         val force = read(s, "force|resultante")?.value
         val speedQ = read(s, "vitesse|rapidite")
         val speed = speedQ?.let { if (it.unit == "km/h") it.value/3.6 else it.value }
@@ -77,6 +79,14 @@ object PhysicsEngine {
         if (Regex("\\b(masse)\\b").containsMatchIn(s) && force != null && acc != null && acc != 0.0)
             return answer("Masse", "m = F / a", "m = " + force + " / " + acc, force/acc, "kg")
 
+        if (Regex("\\b(acceleration)\\b").containsMatchIn(s) && initialSpeed != null && finalSpeed != null && duration != null && duration > 0)
+            return answer("Accélération moyenne", "a = (v - v₀) / t", "a = (" + finalSpeed + " - " + initialSpeed + ") / " + duration, (finalSpeed-initialSpeed)/duration, "m/s²")
+        if (Regex("\\b(vitesse finale)\\b").containsMatchIn(s) && initialSpeed != null && acc != null && duration != null)
+            return answer("Vitesse finale", "v = v₀ + a × t", "v = " + initialSpeed + " + " + acc + " × " + duration, initialSpeed+acc*duration, "m/s")
+        if (Regex("\\b(distance|deplacement)\\b").containsMatchIn(s) && initialSpeed != null && acc != null && duration != null)
+            return answer("Déplacement à accélération constante", "d = v₀ × t + ½ × a × t²", "d = " + initialSpeed + " × " + duration + " + 0,5 × " + acc + " × " + duration + "²", initialSpeed*duration+0.5*acc*duration*duration, "m")
+        if (Regex("\\b(temps|duree)\\b").containsMatchIn(s) && initialSpeed != null && finalSpeed != null && acc != null && acc != 0.0)
+            return answer("Durée du mouvement", "t = (v - v₀) / a", "t = (" + finalSpeed + " - " + initialSpeed + ") / " + acc, (finalSpeed-initialSpeed)/acc, "s")
         if (Regex("\\b(vitesse moyenne|vitesse)\\b").containsMatchIn(s) && distance != null && duration != null && duration > 0)
             return answer("Vitesse moyenne", "v = d / t", "v = " + distance + " / " + duration, distance/duration, "m/s")
         if (Regex("\\b(distance|deplacement)\\b").containsMatchIn(s) && speed != null && duration != null)
