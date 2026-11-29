@@ -199,6 +199,15 @@ object MathEngine {
 
     private fun par(v: Double) = if (v < 0) "(${fmt(v)})" else fmt(v)
 
+    /** Vérifie une racine par substitution dans l'équation initiale. */
+    private fun verified(f: (Double) -> Double, x: Double): Boolean {
+        if (!x.isFinite()) return false
+        val y = f(x)
+        if (!y.isFinite()) return false
+        val scale = max(1.0, max(abs(f(x - 1.0)), abs(f(x + 1.0))))
+        return abs(y) <= 1.0e-7 * scale
+    }
+
     /** Équation bicarrée a x⁴ + b x² + c = 0 : on pose X = x². */
     private fun biquadratic(f: (Double) -> Double): String? {
         val c = f(0.0); val f1 = f(1.0); val f2 = f(2.0)
@@ -233,8 +242,16 @@ object MathEngine {
         for ((n, xv) in xs.withIndex()) {
             val label = if (xs.size == 1) "X" else "X" + (if (n == 0) "₁" else "₂")
             when {
-                xv > 1e-12 -> { lines.add("x² = ${fmt(xv)} : x = ±√${fmt(xv)} = ±${fmt(sqrt(xv))}"); sols.add(sqrt(xv)); sols.add(-sqrt(xv)) }
-                abs(xv) <= 1e-12 -> { lines.add("x² = 0 : x = 0"); sols.add(0.0) }
+                xv > 1e-12 -> {
+                    val root = sqrt(xv)
+                    if (!verified(f, root) || !verified(f, -root)) return null
+                    lines.add("x² = ${fmt(xv)} : x = ±√${fmt(xv)} = ±${fmt(root)}")
+                    sols.add(root); sols.add(-root)
+                }
+                abs(xv) <= 1e-12 -> {
+                    if (!verified(f, 0.0)) return null
+                    lines.add("x² = 0 : x = 0"); sols.add(0.0)
+                }
                 else -> lines.add("x² = ${fmt(xv)} < 0 : pas de solution réelle pour $label.")
             }
         }
@@ -360,7 +377,11 @@ object MathEngine {
         lines.add(poly(a, b, c) + " = 0")
         if (abs(a) < 1e-12) {
             if (abs(b) < 1e-12) { lines.add(if (abs(c) < 1e-9) "Une infinité de solutions." else "Aucune solution."); return lines.joinToString("\n") }
-            lines.add("x = ${fmt(-c)} / ${fmt(b)} = ${fmt(-c / b)}")
+            val root = -c / b
+            if (!verified(::f, root)) return numericalEquation(::f)
+                ?: "Je ne peux pas résoudre cette équation de façon fiable pour le moment. Je préfère ne pas inventer de résultat."
+            lines.add("x = ${fmt(-c)} / ${fmt(b)} = ${fmt(root)}")
+            lines.add("Vérification : substitution de x dans l'équation, résultat nul.")
             return lines.joinToString("\n")
         }
         val d = b * b - 4 * a * c
@@ -368,10 +389,21 @@ object MathEngine {
         when {
             d > 1e-12 -> {
                 val s = sqrt(d)
-                lines.add("x₁ = (${fmt(-b)} + √${fmt(d)}) / ${fmt(2 * a)} = ${fmt((-b + s) / (2 * a))}")
-                lines.add("x₂ = (${fmt(-b)} − √${fmt(d)}) / ${fmt(2 * a)} = ${fmt((-b - s) / (2 * a))}")
+                val x1 = (-b + s) / (2 * a)
+                val x2 = (-b - s) / (2 * a)
+                if (!verified(::f, x1) || !verified(::f, x2)) return numericalEquation(::f)
+                    ?: "Je ne peux pas résoudre cette équation de façon fiable pour le moment. Je préfère ne pas inventer de résultat."
+                lines.add("x₁ = (${fmt(-b)} + √${fmt(d)}) / ${fmt(2 * a)} = ${fmt(x1)}")
+                lines.add("x₂ = (${fmt(-b)} − √${fmt(d)}) / ${fmt(2 * a)} = ${fmt(x2)}")
+                lines.add("Vérification : les deux valeurs donnent zéro (à la précision numérique près).")
             }
-            abs(d) <= 1e-12 -> lines.add("Solution double : x = ${fmt(-b)} / ${fmt(2 * a)} = ${fmt(-b / (2 * a))}")
+            abs(d) <= 1e-12 -> {
+                val root = -b / (2 * a)
+                if (!verified(::f, root)) return numericalEquation(::f)
+                    ?: "Je ne peux pas résoudre cette équation de façon fiable pour le moment. Je préfère ne pas inventer de résultat."
+                lines.add("Solution double : x = ${fmt(-b)} / ${fmt(2 * a)} = ${fmt(root)}")
+                lines.add("Vérification : substitution de x dans l'équation, résultat nul.")
+            }
             else -> lines.add("Δ < 0 : pas de solution réelle. Solutions complexes : x = ${fmt(-b / (2 * a))} ± ${fmt(sqrt(-d) / abs(2 * a))}i")
         }
         return lines.joinToString("\n")
