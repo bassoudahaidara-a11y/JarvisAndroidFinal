@@ -307,6 +307,27 @@ object ChemistryEngine {
             return answer("Concentration finale", "C2 = C1 × V1 / V2",
                 "C2 = (" + c1 + " * " + v1 + ") / " + v2, c1 * v1 / v2, "même unité que C1")
 
+        val massConcentration = value(s, "concentration massique|concentration en masse|cm")
+        if (mass != null && volume != null && volume > 0 && has(s, "concentration massique|concentration en masse"))
+            return answer("Concentration massique", "Cm = m / V", "Cm = " + mass + " / " + volume, mass / volume, "g/L")
+        if (massConcentration != null && volume != null && has(s, "masse de solute|masse"))
+            return answer("Masse de soluté", "m = Cm × V", "m = " + massConcentration + " * " + volume,
+                massConcentration * volume, "g")
+        if (mass != null && massConcentration != null && massConcentration > 0 && has(s, "volume"))
+            return answer("Volume de solution", "V = m / Cm", "V = " + mass + " / " + massConcentration,
+                mass / massConcentration, "L")
+
+        val ca = value(s, "ca|concentration acide")
+        val va = value(s, "va|volume acide")
+        val cb = value(s, "cb|concentration base")
+        val vb = value(s, "vb|volume base")
+        if (ca != null && va != null && cb != null && cb > 0 && has(s, "titrage|dosage|equivalence|neutralisation"))
+            return answer("Volume de base à l'équivalence (réaction 1:1)", "Ca × Va = Cb × Vb",
+                "Vb = (" + ca + " * " + va + ") / " + cb, ca * va / cb, "même unité que Va")
+        if (ca != null && va != null && vb != null && vb > 0 && has(s, "titrage|dosage|equivalence|neutralisation"))
+            return answer("Concentration de la base (réaction 1:1)", "Cb = Ca × Va / Vb",
+                "Cb = (" + ca + " * " + va + ") / " + vb, ca * va / vb, "même unité que Ca")
+
         val soluteMass = value(s, "masse du solute|masse de solute|masse solute")
         val solutionMass = value(s, "masse de la solution|masse solution|masse totale")
         val percentage = value(s, "pourcentage|titre massique|fraction massique")
@@ -332,6 +353,14 @@ object ChemistryEngine {
             return answer("Gaz parfait", "P × V = n × R × T ; P = nRT/V",
                 "P = " + amount + " * " + R + " * " + tempK + " / " + volume,
                 amount * R * tempK / volume, "Pa (si V en m³)")
+        if (pressure != null && amount != null && tempK != null && tempK > 0 && pressure > 0 && has(s, "gaz|ideal|clapeyron|volume"))
+            return answer("Volume d'un gaz parfait", "V = n × R × T / P",
+                "V = " + amount + " * " + R + " * " + tempK + " / " + pressure,
+                amount * R * tempK / pressure, "m³ (si P en Pa)")
+        if (pressure != null && volume != null && amount != null && amount > 0 && has(s, "gaz|ideal|clapeyron|temperature"))
+            return answer("Température d'un gaz parfait", "T = P × V / (n × R)",
+                "T = " + pressure + " * " + volume + " / (" + amount + " * " + R + ")",
+                pressure * volume / (amount * R), "K")
         if (pressure != null && volume != null && tempK != null && tempK > 0 && has(s, "gaz|ideal|clapeyron"))
             return answer("Quantité de matière d'un gaz parfait", "n = P × V / (R × T)",
                 "n = " + pressure + " * " + volume + " / (" + R + " * " + tempK + ")",
