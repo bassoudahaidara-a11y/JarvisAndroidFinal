@@ -27,13 +27,11 @@ object PhysicsEngine {
         .replace("secondes", "s").replace("seconde", "s")
         .replace("minutes", "min").replace("minute", "min")
         .replace("heures", "h").replace("heure", "h")
-        .replace("newtons", "n").replace("newton", "n")
         .replace("joules", "j").replace("joule", "j")
         .replace("watts", "w").replace("watt", "w")
         .replace("volts", "v").replace("volt", "v")
         .replace("ampères", "a").replace("amperes", "a").replace("ampere", "a")
         .replace("ohms", "ohm")
-        .replace("coulombs", "c").replace("coulomb", "c")
         .replace("teslas", "t").replace("tesla", "t")
 
     private fun read(s: String, names: String, units: String = "(?:kg|g|m/s2|m/s|km/h|m|cm|mm|s|min|h|m3|cm3|l|n|j|w|v|a|ohm|pa|hz|c|t)?"): Q? {
@@ -72,9 +70,9 @@ object PhysicsEngine {
         val s = norm(raw)
         if (!has(s, "physique|force|poids|masse|acceleration|vitesse|distance|deplacement|temps|duree|hauteur|energie|travail|puissance|pression|densite|volume|tension|intensite|resistance|frequence|periode|gravite|gravitation|champ|newton|einstein|relativite|charge|coulomb|electrique|lumiere|quantite de mouvement")) return null
 
-        val m = kilograms(read(s, "masse|m"))
         val m1 = kilograms(read(s, "masse 1|masse1|m1"))
         val m2 = kilograms(read(s, "masse 2|masse2|m2"))
+        val m = if (m1 != null || m2 != null) kilograms(read(s, "masse totale|masse du corps")) else kilograms(read(s, "masse|m"))
         val a = value(s, "acceleration|acceler|a")
         val f = value(s, "force|resultante|f")
         val gField = value(s, "champ gravitationnel|intensite de pesanteur|g")
@@ -144,10 +142,11 @@ object PhysicsEngine {
             return answer("Deuxième masse", "m₂ = F × r² / (G × m₁)", "m₂ = $f × $radius² / ($G × $m1)", f * radius * radius / (G * m1), "kg")
         if (f != null && m1 != null && m2 != null && !massTarget && radius == null && has(s, "distance|rayon|separation"))
             return answer("Distance entre les masses", "r = √(G × m₁ × m₂ / F)", "r = √($G × $m1 × $m2 / $f)", sqrt(G * m1 * m2 / f), "m")
-        if (m1 != null && radius != null && radius > 0 && gField != null && massTarget && m2 == null)
+        val centralMass = m1 ?: m
+        if (centralMass != null && radius != null && radius > 0 && fieldTarget && gField == null)
+            return answer("Champ gravitationnel", "g = G × M / r²", "g = $G × $centralMass / $radius²", G * centralMass / (radius * radius), "N/kg")
+        if (gField != null && radius != null && radius > 0 && massTarget && centralMass == null)
             return answer("Masse créant le champ gravitationnel", "M = g × r² / G", "M = $gField × $radius² / $G", gField * radius * radius / G, "kg")
-        if (m1 != null && radius != null && radius > 0 && fieldTarget && gField == null)
-            return answer("Champ gravitationnel", "g = G × M / r²", "g = $G × $m1 / $radius²", G * m1 / (radius * radius), "N/kg")
 
         // Cinématique : vitesse, distance, durée et accélération constante.
         if (d != null && t != null && t > 0 && v == null && has(s, "vitesse"))
