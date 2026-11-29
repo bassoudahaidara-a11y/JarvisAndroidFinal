@@ -261,7 +261,7 @@ object PhysicsEngine {
         val heatCapacity = value(s, "capacite thermique massique|chaleur massique|c thermique")
         val deltaTemp = value(s, "variation de temperature|difference de temperature|delta t")
         val heat = value(s, "chaleur|energie thermique")
-        if (mass != null && heatCapacity != null && deltaTemp != null && has(s, "chaleur|energie thermique"))
+        if (m != null && heatCapacity != null && deltaTemp != null && has(s, "chaleur|energie thermique"))
             return answer("Chaleur reçue ou cédée", "Q = m × c × ΔT", "Q = $mass × $heatCapacity × $deltaTemp", mass * heatCapacity * deltaTemp, "J")
         if (heat != null && mass != null && deltaTemp != null && mass * deltaTemp != 0.0 && has(s, "capacite thermique massique|chaleur massique"))
             return answer("Capacité thermique massique", "c = Q / (m × ΔT)", "c = $heat / ($mass × $deltaTemp)", heat / (mass * deltaTemp), "J/(kg·K)")
