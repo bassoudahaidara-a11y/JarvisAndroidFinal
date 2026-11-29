@@ -96,6 +96,54 @@ object BiologyEngine {
                 "Un chromosome contient de nombreux gènes. Un gène occupe une position précise appelée locus."
         }
 
+        if (has(s, "dominant|recessif|allele|alleles|genotype|phenotype|mendel")) {
+            return "Notions fondamentales de génétique mendélienne\\n" +
+                "Allèle : version d'un gène. Génotype : combinaison d'allèles d'un individu pour un caractère. Phénotype : caractère observable, influencé par le génotype et l'environnement.\\n" +
+                "Dans un modèle de dominance complète, un allèle dominant peut déterminer le phénotype chez un hétérozygote ; l'allèle récessif ne s'exprime alors au phénotype que lorsqu'il est présent en deux exemplaires.\\n" +
+                "Cette règle est un modèle simplifié : de nombreux caractères réels dépendent de plusieurs gènes et de l'environnement."
+        }
+
+        if (has(s, "enzyme|enzymes")) {
+            return "Les enzymes sont des catalyseurs biologiques, généralement des protéines, qui accélèrent des réactions chimiques sans être consommés au cours de la réaction.\\n" +
+                "Leur activité dépend notamment de la température, du pH, de la concentration en substrat et de la structure de l'enzyme. Une température ou un pH extrême peut modifier sa forme et diminuer son activité."
+        }
+
+        if (has(s, "endocrinien|hormone|hormones|glande|glandes")) {
+            return "Système endocrinien\\n" +
+                "Il comprend des glandes et des cellules qui libèrent des hormones dans le sang. Les hormones agissent sur des cellules cibles possédant les récepteurs adaptés.\\n" +
+                "Exemples : le pancréas participe à la régulation de la glycémie avec l'insuline et le glucagon ; la thyroïde produit notamment des hormones qui influencent le métabolisme."
+        }
+
+        if (has(s, "os|osseux|squelette|muscle|musculaire|articulation")) {
+            return "Système locomoteur\\n" +
+                "Le squelette soutient le corps, protège certains organes et sert de point d'attache aux muscles. Les articulations relient les os.\\n" +
+                "Les muscles squelettiques se contractent et tirent sur les os par l'intermédiaire des tendons, ce qui produit le mouvement."
+        }
+
+        if (has(s, "rein|reins|urinaire|urine|excretion")) {
+            return "Appareil urinaire\\n" +
+                "Les reins filtrent le sang, participent à l'équilibre de l'eau et des ions et contribuent à l'élimination de déchets sous forme d'urine.\\n" +
+                "L'urine passe des reins aux uretères, est stockée dans la vessie puis évacuée par l'urètre."
+        }
+
+        if (has(s, "reproduction|reproducteur|gamete|gametes|fecondation")) {
+            return "Reproduction et transmission génétique\\n" +
+                "La reproduction sexuée implique généralement la formation de gamètes haploïdes par méiose puis leur fusion lors de la fécondation, qui rétablit le nombre diploïde de chromosomes.\\n" +
+                "La reproduction asexuée se fait sans fusion de gamètes et produit souvent des descendants génétiquement très proches du parent, sauf mutations."
+        }
+
+        if (has(s, "xyleme|phloeme|sève|seve|racine|tige|feuille|transpiration vegetale")) {
+            return "Transport chez les plantes\\n" +
+                "Le xylème transporte principalement l'eau et les sels minéraux des racines vers les parties aériennes. Le phloème distribue les substances organiques produites ou mobilisées par la plante vers les organes qui en ont besoin.\\n" +
+                "Les racines absorbent l'eau et les ions minéraux ; les feuilles sont des lieux majeurs de photosynthèse et d'échanges gazeux."
+        }
+
+        if (has(s, "glucide|glucides|lipide|lipides|proteine|proteines|vitamine|vitamines|sels mineraux")) {
+            return "Grandes familles de nutriments\\n" +
+                "Glucides : source d'énergie et parfois réserve ou structure. Lipides : réserve énergétique, membranes et signalisation. Protéines : enzymes, structures, transport et défense.\\n" +
+                "Vitamines et sels minéraux : substances nécessaires en petites quantités à de nombreuses fonctions. L'eau est indispensable aux réactions et aux échanges de l'organisme."
+        }
+
         if (has(s, "mitose|meiose")) {
             return "Mitose et méiose\n" +
                 "Mitose : une division cellulaire qui produit généralement deux cellules filles génétiquement très proches de la cellule mère, avec le même nombre de chromosomes. Elle intervient dans la croissance et le renouvellement des tissus.\n" +
