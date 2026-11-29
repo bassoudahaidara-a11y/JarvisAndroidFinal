@@ -99,7 +99,7 @@ object ChemistryEngine {
         val molarMass = formula?.let { formulaMass(it) }
         if (molarMass != null && Regex("\\b(masse molaire|masse mol|molaire|calculer m)\\b").containsMatchIn(s)) {
             return answer("Masse molaire de " + formula, "M = somme des masses atomiques",
-                "M = " + formula + " = " + molarMass, molarMass, "g/mol")
+                "M = " + molarMass, molarMass, "g/mol")
         }
 
         val massRaw = number(s, "masse de la substance|masse du solute|masse|m")
