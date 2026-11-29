@@ -230,7 +230,32 @@ object FrenchEngine {
         "sortir" to listOf("sors", "sors", "sort", "sortons", "sortez", "sortent"),
         "lire" to listOf("lis", "lis", "lit", "lisons", "lisez", "lisent"),
         "ecrire" to listOf("ecris", "ecris", "ecrit", "ecrivons", "ecrivez", "ecrivent"),
-        "boire" to listOf("bois", "bois", "boit", "buvons", "buvez", "boivent")
+        "boire" to listOf("bois", "bois", "boit", "buvons", "buvez", "boivent"),
+        "tenir" to listOf("tiens", "tiens", "tient", "tenons", "tenez", "tiennent"),
+        "courir" to listOf("cours", "cours", "court", "courons", "courez", "courent"),
+        "recevoir" to listOf("reçois", "reçois", "reçoit", "recevons", "recevez", "reçoivent"),
+        "ouvrir" to listOf("ouvre", "ouvres", "ouvre", "ouvrons", "ouvrez", "ouvrent"),
+        "offrir" to listOf("offre", "offres", "offre", "offrons", "offrez", "offrent"),
+        "croire" to listOf("crois", "crois", "croit", "croyons", "croyez", "croient"),
+        "vivre" to listOf("vis", "vis", "vit", "vivons", "vivez", "vivent"),
+        "suivre" to listOf("suis", "suis", "suit", "suivons", "suivez", "suivent")
+    )
+
+    private val futureStems = mapOf(
+        "etre" to "ser", "avoir" to "aur", "aller" to "ir", "faire" to "fer",
+        "venir" to "viendr", "tenir" to "tiendr", "voir" to "verr", "envoyer" to "enverr",
+        "pouvoir" to "pourr", "vouloir" to "voudr", "devoir" to "devr", "savoir" to "saur",
+        "recevoir" to "recevr", "courir" to "courr", "mourir" to "mourr"
+    )
+
+    private val imperfectStems = mapOf(
+        "etre" to "et", "avoir" to "av", "aller" to "all", "faire" to "fais",
+        "dire" to "dis", "venir" to "ven", "tenir" to "ten", "prendre" to "pren",
+        "pouvoir" to "pouv", "vouloir" to "voul", "devoir" to "dev", "savoir" to "sav",
+        "voir" to "voy", "mettre" to "mett", "partir" to "part", "sortir" to "sort",
+        "lire" to "lis", "ecrire" to "ecriv", "boire" to "buv", "recevoir" to "recev",
+        "ouvrir" to "ouvr", "offrir" to "offr", "courir" to "cour", "croire" to "croy",
+        "vivre" to "viv", "suivre" to "suiv"
     )
 
     private fun present(verbRaw: String): List<String>? {
@@ -239,7 +264,14 @@ object FrenchEngine {
         if (!verb.endsWith("er") && !verb.endsWith("ir") && !verb.endsWith("re")) return null
         val stem = verb.dropLast(2)
         return when {
-            verb.endsWith("er") -> listOf(stem + "e", stem + "es", stem + "e", stem + "ons", stem + "ez", stem + "ent")
+            verb.endsWith("er") -> {
+                val nous = when {
+                    verb.endsWith("ger") -> stem + "eons"
+                    verb.endsWith("cer") -> stem.dropLast(1) + "çons"
+                    else -> stem + "ons"
+                }
+                listOf(stem + "e", stem + "es", stem + "e", nous, stem + "ez", stem + "ent")
+            }
             verb.endsWith("ir") -> listOf(stem + "is", stem + "is", stem + "it", stem + "issons", stem + "issez", stem + "issent")
             else -> listOf(stem + "s", stem + "s", stem, stem + "ons", stem + "ez", stem + "ent")
         }
@@ -255,11 +287,11 @@ object FrenchEngine {
         val forms = when (tense) {
             "present" -> present(verb)
             "futur simple" -> {
-                val base = if (verb.endsWith("re")) verb.dropLast(1) else verb
+                val base = futureStems[verb] ?: if (verb.endsWith("re")) verb.dropLast(1) else verb
                 listOf(base + "ai", base + "as", base + "a", base + "ons", base + "ez", base + "ont")
             }
             "imparfait" -> {
-                val base = present(verb)?.get(3)?.removeSuffix("ons") ?: return null
+                val base = imperfectStems[verb] ?: present(verb)?.get(3)?.removeSuffix("ons") ?: return null
                 listOf(base + "ais", base + "ais", base + "ait", base + "ions", base + "iez", base + "aient")
             }
             else -> null
