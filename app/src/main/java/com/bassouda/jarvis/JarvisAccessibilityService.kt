@@ -63,8 +63,8 @@ class JarvisAccessibilityService : AccessibilityService() {
         )
     }
 
-    fun global(action: String): Boolean = performGlobalAction(
-        when (action) {
+    fun global(action: String): Boolean {
+        val globalAction = when (action) {
             "back" -> GLOBAL_ACTION_BACK
             "home" -> GLOBAL_ACTION_HOME
             "recents" -> GLOBAL_ACTION_RECENTS
@@ -75,5 +75,6 @@ class JarvisAccessibilityService : AccessibilityService() {
             "power" -> GLOBAL_ACTION_POWER_DIALOG
             else -> return false
         }
-    )
+        return performGlobalAction(globalAction)
+    }
 }
