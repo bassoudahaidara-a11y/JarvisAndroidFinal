@@ -423,12 +423,33 @@ object FrenchEngine {
         return "La phrase semble être de type $kind. Cette reconnaissance repose sur sa ponctuation et sa forme ; le contexte peut modifier l'analyse."
     }
 
+    private fun writingHelp(raw: String): String? {
+        val n = norm(raw)
+        val asksHow = Regex("\\b(comment|comment faire|comment rediger|methode|structure|plan)\\b").containsMatchIn(n)
+        return when {
+            asksHow && Regex("\\b(dissertation|composition)\\b").containsMatchIn(n) ->
+                "Pour construire une dissertation :\\n1. Introduction : présenter le sujet, expliquer les termes importants, poser la problématique et annoncer le plan.\\n2. Développement : organiser les idées en parties ; chaque paragraphe contient une idée, une explication, un argument et un exemple précis.\\n3. Transitions : montrer le lien logique entre les parties.\\n4. Conclusion : résumer le raisonnement et répondre clairement à la problématique."
+            asksHow && Regex("\\b(introduction)\\b").containsMatchIn(n) ->
+                "Une introduction peut suivre quatre mouvements : présenter le thème, amener le sujet, formuler la problématique, puis annoncer les grandes parties du devoir. Elle doit conduire naturellement à la question centrale."
+            asksHow && Regex("\\b(paragraphe|argument)\\b").containsMatchIn(n) ->
+                "Un paragraphe argumentatif suit souvent cette démarche : annoncer l'idée principale, l'expliquer, donner une raison ou une preuve, illustrer par un exemple, puis relier l'idée à la problématique."
+            asksHow && Regex("\\b(conclusion)\\b").containsMatchIn(n) ->
+                "Une conclusion rappelle brièvement les idées essentielles, répond directement à la problématique et peut proposer une ouverture pertinente. Elle n'introduit pas un nouvel argument majeur."
+            asksHow && Regex("\\b(resume|resume un texte|faire un resume)\\b").containsMatchIn(n) ->
+                "Pour résumer un texte : lire l'ensemble, repérer le thème et les idées principales, supprimer les détails secondaires, reformuler avec ses propres mots et respecter le sens du texte sans ajouter son opinion."
+            asksHow && Regex("\\b(analyser un texte|etude de texte|commentaire de texte)\\b").containsMatchIn(n) ->
+                "Pour analyser un texte, repère d'abord le thème et la situation, puis la thèse ou l'idée principale, les arguments, les connecteurs logiques, le champ lexical et les procédés d'écriture. Appuie chaque interprétation sur un élément précis du texte."
+            else -> null
+        }
+    }
+
     /** Répond seulement aux demandes reconnues ; sinon renvoie null sans inventer. */
     fun solve(raw: String): String? {
         val n = norm(raw)
         if (n.isBlank()) return null
         conjugate(raw)?.let { return it }
         grammar(raw)?.let { return it }
+        writingHelp(raw)?.let { return it }
         phraseType(raw)?.let { return it }
         vocabularyAnswer(raw)?.let { return it }
 
