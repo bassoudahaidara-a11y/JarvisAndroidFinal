@@ -221,8 +221,8 @@ object FrenchEngine {
             "imparfait" -> "imparfait"
             else -> "présent de l'indicatif"
         }
-        return "Conjugaison du verbe « $verb » au $label :\\n" +
-            pronouns.indices.joinToString("\\n") { "\${pronouns[it]} : \${forms[it]}" }
+        return "Conjugaison du verbe « $verb » au $label :\n" +
+            pronouns.indices.joinToString("\n") { "${pronouns[it]} : ${forms[it]}" }
     }
 
     private fun grammar(raw: String): String? {
@@ -282,7 +282,7 @@ object FrenchEngine {
         val canonical = canonicalWord(term) ?: return null
         val variants = synonyms(term).take(6)
         return "« $term » est associé à la notion « $canonical »." +
-            if (variants.isNotEmpty()) "\\nExpressions proches reconnues : \${variants.joinToString(", ")}." else ""
+            if (variants.isNotEmpty()) "\nExpressions proches reconnues : ${variants.joinToString(", ")}." else ""
     }
 
     private fun phraseType(raw: String): String? {
@@ -312,7 +312,7 @@ object FrenchEngine {
             val term = Regex("synonymes? de\\s+([a-z -]+)").find(n)?.groupValues?.get(1)?.trim()
             if (term != null) {
                 val words = synonyms(term)
-                if (words.isNotEmpty()) return "Mots ou expressions proches de « $term » : \${words.take(8).joinToString(", ")}."
+                if (words.isNotEmpty()) return "Mots ou expressions proches de « $term » : ${words.take(8).joinToString(", ")}."
             }
         }
         if (Regex("\\b(consigne|consignes scolaires|verbes de consigne)\\b").containsMatchIn(n)) {
