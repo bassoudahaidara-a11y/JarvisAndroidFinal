@@ -34,7 +34,7 @@ object LocalBrain {
 
     const val HELP = "Même sans internet, je peux : ouvrir une application, allumer ou éteindre la lampe, régler le volume et la luminosité, " +
         "passer en silencieux ou en vibreur, créer une alarme, un minuteur ou un rappel, donner l'heure (même dans une autre ville) et la date, " +
-        "faire des calculs et résoudre des équations, convertir des unités, appeler un contact, envoyer un SMS, lire vos SMS et votre agenda, " +
+        "faire des calculs, résoudre des équations et des exercices de physique (mouvement, forces, énergie, électricité), convertir des unités, appeler un contact, envoyer un SMS, lire vos SMS et votre agenda, " +
         "prendre des notes, chercher un fichier ou une photo, lancer le GPS, la musique, l'appareil photo, lire l'écran. Pour le reste, il me faut internet."
 
     /** Version rapide quand on est en ligne : seulement les phrases courtes et sûres, sans appeler l'IA. */
