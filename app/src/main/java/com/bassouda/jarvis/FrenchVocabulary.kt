@@ -143,8 +143,7 @@ object FrenchVocabulary {
         Entry("variable indépendante", "La variable indépendante est le facteur que l'on choisit de modifier dans une expérience.", listOf("facteur manipulé", "paramètre modifié"), "méthode scientifique"),
         Entry("variable dépendante", "La variable dépendante est le facteur mesuré pour observer l'effet d'une modification.", listOf("grandeur mesurée", "réponse observée"), "méthode scientifique"),
         Entry("unité internationale", "Une unité internationale est une unité appartenant au système international d'unités.", listOf("unité si", "unité du système international"), "méthode scientifique"),
-        Entry("incertitude", "Une incertitude exprime la marge de doute associée à une mesure ou à un résultat.", listOf("marge d'erreur", "doute de mesure"), "méthode scientifique")
-,
+        Entry("incertitude", "Une incertitude exprime la marge de doute associée à une mesure ou à un résultat.", listOf("marge d'erreur", "doute de mesure"), "méthode scientifique"),
         Entry("polynôme", "Un polynôme est une somme finie de termes constitués de coefficients et de puissances entières positives ou nulles d'une variable.", listOf("expression polynomiale", "somme de monômes"), "mathématiques"),
         Entry("discriminant", "Le discriminant d'une équation du second degré permet notamment de connaître le nombre de ses solutions réelles.", listOf("delta", "quantité b carré moins quatre ac"), "mathématiques"),
         Entry("logarithme", "Le logarithme d'un nombre dans une base donnée est l'exposant auquel il faut élever cette base pour obtenir ce nombre.", listOf("log", "logarithme décimal", "logarithme népérien"), "mathématiques"),
