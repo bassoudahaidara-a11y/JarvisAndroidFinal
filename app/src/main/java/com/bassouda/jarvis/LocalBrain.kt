@@ -201,6 +201,7 @@ object LocalBrain {
         countdown(s)?.let { return it }
 
         // --- Chimie, physique, mathématiques et conversions ---
+        BiologyEngine.solve(s0)?.let { return it }
         ChemistryEngine.solve(s0)?.let { return it }
         PhysicsEngine.solve(s0)?.let { return it }
         MathEngine.solve(s0)?.let { return it }
