@@ -2,10 +2,9 @@ package com.bassouda.jarvis
 
 import java.text.Normalizer
 import kotlin.math.abs
-import kotlin.math.pow
 
 /**
- * Moteur de chimie générale hors ligne.
+ * Moteur de chimie générale hors ligne. Les résultats numériques sont recoupés avec MathEngine.
  * Les calculs sont faits avec les unités indiquées dans les réponses.
  * Les modèles d'acide/base et de gaz précisent leurs hypothèses.
  */
@@ -25,7 +24,7 @@ object ChemistryEngine {
         "Cu" to 63.546, "Zn" to 65.38, "Br" to 79.904, "Ag" to 107.868,
         "I" to 126.904, "Ba" to 137.327, "Hg" to 200.592, "Pb" to 207.2,
         "Sn" to 118.710, "Au" to 196.967, "Pt" to 195.084, "Se" to 78.971,
-        "Sr" to 87.62, "Mn" to 54.938, "Li" to 6.94, "Cs" to 132.905
+        "Sr" to 87.62, "Cs" to 132.905
     )
 
     private fun norm(raw: String): String =
