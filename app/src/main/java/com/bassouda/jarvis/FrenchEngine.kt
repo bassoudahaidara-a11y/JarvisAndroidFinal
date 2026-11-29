@@ -15,7 +15,9 @@ object FrenchEngine {
         val tokens: List<String>,
         val instruction: String?,
         val questionType: String?,
-        val concepts: Set<String>
+        val concepts: Set<String>,
+        val logicalRelations: Set<String>,
+        val exerciseMarkers: Set<String>
     )
 
     private fun norm(s: String): String =
@@ -176,11 +178,48 @@ object FrenchEngine {
         "simplifier" to Regex("\\b(simplifier|simplifie|reduire)\\b")
     )
 
+    private val instructionConcepts = setOf(
+        "calculer", "resoudre", "demontrer", "justifier", "expliquer", "definir", "decrire",
+        "comparer", "citer", "identifier", "completer", "classer", "conclure", "tracer",
+        "rediger", "traduire", "corriger", "analyser", "interpreter", "resumer", "determiner",
+        "exprimer", "verifier", "mesurer", "convertir", "deduire", "indiquer", "construire",
+        "remplacer", "isoler", "developper", "factoriser", "simplifier", "ordonner"
+    )
+
+    private val relationPhrases = mapOf(
+        "cause" to listOf("parce que", "puisque", "car", "en raison de", "du fait de", "a cause de"),
+        "consequence" to listOf("donc", "ainsi", "par consequent", "c'est pourquoi", "il en resulte"),
+        "opposition" to listOf("mais", "cependant", "pourtant", "neanmoins", "toutefois", "alors que", "tandis que"),
+        "condition" to listOf("si", "a condition que", "dans le cas ou", "pourvu que"),
+        "but" to listOf("afin de", "pour", "dans le but de", "de maniere a"),
+        "addition" to listOf("de plus", "en outre", "egalement", "aussi", "par ailleurs"),
+        "comparaison" to listOf("comme", "de meme que", "contrairement a", "plus que", "moins que", "autant que"),
+        "ordre" to listOf("d'abord", "ensuite", "puis", "enfin", "premierement", "deuxiemement")
+    )
+
+    private val exercisePhrases = mapOf(
+        "donnees" to listOf("on donne", "sachant que", "soit", "on considere", "les informations suivantes", "a partir des donnees"),
+        "inconnue" to listOf("on cherche", "determiner", "calculer", "quelle est la valeur", "trouver"),
+        "hypothese" to listOf("on suppose", "supposons que", "en admettant que", "hypothese"),
+        "unite" to listOf("en metre", "en kilogramme", "en seconde", "unite si", "systeme international"),
+        "approximation" to listOf("environ", "a peu pres", "approximativement", "arrondir", "valeur approchee"),
+        "graphique" to listOf("sur le graphique", "a partir de la courbe", "lire le graphique", "dans le tableau", "representation graphique"),
+        "verification" to listOf("verifier le resultat", "controler", "montrer que", "s'assurer que")
+    )
+
+    private fun containsPhrase(text: String, phrase: String): Boolean {
+        val p = norm(phrase)
+        return p.isNotBlank() && Regex("(^| )" + Regex.escape(p) + "( |$)").containsMatchIn(text)
+    }
+
     /** Analyse réutilisable ultérieurement ; aucun moteur scientifique n'est appelé ici. */
     fun understand(raw: String): LanguageUnderstanding {
         val n = norm(raw)
         val tokens = n.split(Regex("\\s+")).filter(String::isNotBlank)
         val instruction = instructions.firstOrNull { it.second.containsMatchIn(n) }?.first
+            ?: lexicon.entries.firstOrNull { (key, variants) ->
+                key in instructionConcepts && variants.any { containsPhrase(n, it) }
+            }?.key
         val questionType = when {
             Regex("\\b(pourquoi|pour quelle raison|quelle est la cause)\\b").containsMatchIn(n) -> "cause"
             Regex("\\b(comment|de quelle maniere|par quel moyen)\\b").containsMatchIn(n) -> "methode"
@@ -197,7 +236,9 @@ object FrenchEngine {
             if (keyFound || variants.any { n.contains(it) }) found += key
         }
         found += FrenchVocabulary.concepts(n)
-        return LanguageUnderstanding(n, tokens, instruction, questionType, found)
+        val relations = relationPhrases.filterValues { phrases -> phrases.any { containsPhrase(n, it) } }.keys
+        val markers = exercisePhrases.filterValues { phrases -> phrases.any { containsPhrase(n, it) } }.keys
+        return LanguageUnderstanding(n, tokens, instruction, questionType, found, relations, markers)
     }
 
     fun canonicalWord(raw: String): String? {
