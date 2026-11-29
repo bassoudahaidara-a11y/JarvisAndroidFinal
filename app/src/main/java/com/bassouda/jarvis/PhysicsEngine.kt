@@ -97,7 +97,7 @@ object PhysicsEngine {
         val q1 = value(s, "charge 1|charge1|q1")
         val q2 = value(s, "charge 2|charge2|q2")
         val electricField = value(s, "champ electrique|intensite du champ electrique|e")
-        val radius = meters(read(s, "distance entre les corps|distance entre les charges|distance|rayon|separation|r"))
+        val radius = meters(read(s, "distance entre les corps|distance entre les masses|distance entre les charges|distance|rayon|separation|r"))
         val massTarget = has(s, "masse")
         val accelerationTarget = has(s, "acceleration")
         val forceTarget = has(s, "force|resultante")
@@ -217,6 +217,42 @@ object PhysicsEngine {
             return answer("Champ électrique", "E = F / q", "E = $f / $q", f / q, "N/C")
         if (f != null && electricField != null && electricField != 0.0 && chargeTarget)
             return answer("Charge électrique", "q = F / E", "q = $f / $electricField", f / electricField, "C")
+
+        // Loi de Hooke : force de rappel du ressort F = k x (valeur absolue).
+        val springK = value(s, "raideur|constante de raideur|k")
+        val extension = meters(read(s, "allongement|deformation|x"))
+        if (springK != null && extension != null && has(s, "force|force elastique"))
+            return answer("Force élastique (Hooke)", "F = k × x", "F = $springK × $extension", springK * extension, "N")
+        if (f != null && extension != null && extension != 0.0 && has(s, "raideur|constante de raideur"))
+            return answer("Raideur du ressort", "k = F / x", "k = $f / $extension", f / extension, "N/m")
+        if (f != null && springK != null && springK != 0.0 && has(s, "allongement|deformation"))
+            return answer("Allongement du ressort", "x = F / k", "x = $f / $springK", f / springK, "m")
+
+        // Poussée d'Archimède : Fa = ρfluide × g × V immergé.
+        val fluidDensity = value(s, "masse volumique du fluide|masse volumique du liquide|densite du fluide|rho")
+        if (fluidDensity != null && vol != null && has(s, "poussee d archimede|archimede"))
+            return answer("Poussée d'Archimède", "Fa = ρ × g × V", "Fa = $fluidDensity × $gLocal × $vol", fluidDensity * gLocal * vol, "N")
+        if (f != null && vol != null && vol > 0 && has(s, "masse volumique du fluide|densite du fluide"))
+            return answer("Masse volumique du fluide", "ρ = Fa / (g × V)", "ρ = $f / ($gLocal × $vol)", f / (gLocal * vol), "kg/m³")
+        if (f != null && fluidDensity != null && fluidDensity > 0 && has(s, "volume immerge|volume"))
+            return answer("Volume immergé", "V = Fa / (ρ × g)", "V = $f / ($fluidDensity × $gLocal)", f / (fluidDensity * gLocal), "m³")
+
+        // Puissance électrique : P = U I.
+        if (u != null && i != null && has(s, "puissance"))
+            return answer("Puissance électrique", "P = U × I", "P = $u × $i", u * i, "W")
+        if (power != null && u != null && u != 0.0 && has(s, "intensite|courant"))
+            return answer("Intensité électrique", "I = P / U", "I = $power / $u", power / u, "A")
+        if (power != null && i != null && i != 0.0 && has(s, "tension"))
+            return answer("Tension électrique", "U = P / I", "U = $power / $i", power / i, "V")
+
+        // Chaleur sensible : Q = m c ΔT.
+        val heatCapacity = value(s, "capacite thermique massique|chaleur massique|c thermique")
+        val deltaTemp = value(s, "variation de temperature|difference de temperature|delta t")
+        val heat = value(s, "chaleur|energie thermique")
+        if (mass != null && heatCapacity != null && deltaTemp != null && has(s, "chaleur|energie thermique"))
+            return answer("Chaleur reçue ou cédée", "Q = m × c × ΔT", "Q = $mass × $heatCapacity × $deltaTemp", mass * heatCapacity * deltaTemp, "J")
+        if (heat != null && mass != null && deltaTemp != null && mass * deltaTemp != 0.0 && has(s, "capacite thermique massique|chaleur massique"))
+            return answer("Capacité thermique massique", "c = Q / (m × ΔT)", "c = $heat / ($mass × $deltaTemp)", heat / (mass * deltaTemp), "J/(kg·K)")
 
         // Loi d'Ohm, puissance électrique et pression.
         if (u != null && i != null && has(s, "resistance") && i != 0.0)
