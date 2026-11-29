@@ -2,14 +2,17 @@ package com.bassouda.jarvis
 
 import java.text.Normalizer
 import kotlin.math.abs
+import kotlin.math.pow
 
 /**
  * Moteur de chimie générale hors ligne.
- * Les calculs utilisent les unités SI (g, mol, L convertis selon les besoins).
- * Il refuse les formules chimiques inconnues ou mal formées.
+ * Les calculs sont faits avec les unités indiquées dans les réponses.
+ * Les modèles d'acide/base et de gaz précisent leurs hypothèses.
  */
 object ChemistryEngine {
     private const val NA = 6.02214076e23
+    private const val R = 8.314462618
+    private const val VM = 22.414
 
     private val atomicMass = mapOf(
         "H" to 1.008, "He" to 4.0026, "Li" to 6.94, "Be" to 9.0122,
@@ -20,141 +23,308 @@ object ChemistryEngine {
         "Sc" to 44.956, "Ti" to 47.867, "V" to 50.942, "Cr" to 51.996,
         "Mn" to 54.938, "Fe" to 55.845, "Co" to 58.933, "Ni" to 58.693,
         "Cu" to 63.546, "Zn" to 65.38, "Br" to 79.904, "Ag" to 107.868,
-        "I" to 126.904, "Ba" to 137.327, "Hg" to 200.592, "Pb" to 207.2
+        "I" to 126.904, "Ba" to 137.327, "Hg" to 200.592, "Pb" to 207.2,
+        "Sn" to 118.710, "Au" to 196.967, "Pt" to 195.084, "Se" to 78.971,
+        "Sr" to 87.62, "Mn" to 54.938, "Li" to 6.94, "Cs" to 132.905
     )
 
-    private fun norm(raw: String): String = Normalizer.normalize(raw.lowercase(), Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "").replace(',', '.')
-        .replace("×", "*").replace("÷", "/").replace("³", "3").replace("²", "2")
+    private fun norm(raw: String): String =
+        Normalizer.normalize(raw.lowercase(), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(',', '.')
+            .replace("×", "*").replace("÷", "/")
+            .replace("³", "3").replace("²", "2")
+            .replace("’", "'")
 
-    private fun number(s: String, names: String): Double? {
-        val m = Regex("(?:^|\\\\b)(?:" + names + ")\\\\b\\\\s*(?:est|vaut|de|=|:)?\\\\s*(-?\\\\d+(?:\\\\.\\\\d+)?(?:e[+-]?\\\\d+)?)", RegexOption.IGNORE_CASE).find(s) ?: return null
-        return m.groupValues[1].toDoubleOrNull()?.takeIf { it.isFinite() }
+    private fun fmt(v: Double): String = MathEngine.fmt(v)
+
+    private fun answer(title: String, formula: String, application: String, result: Double, unit: String): String {
+        if (!result.isFinite()) return "Calcul impossible : vérifiez les données, les unités et les divisions par zéro."
+        val expression = application.substringAfter("=", "").trim()
+        val check = MathEngine.evaluateExpression(expression)
+        if (check != null) {
+            val tolerance = 1e-9 * maxOf(1.0, abs(result), abs(check))
+            if (abs(result - check) > tolerance) return "Vérification refusée : les deux calculs ne concordent pas."
+            return title + "\nFormule : " + formula + "\nApplication : " + application +
+                "\nContrôle mathématique : confirmé\nRésultat : " + fmt(check) + " " + unit
+        }
+        return title + "\nFormule : " + formula + "\nApplication : " + application +
+            "\nContrôle mathématique : indisponible\nRésultat : " + fmt(result) + " " + unit
     }
 
-    private fun formulaMass(formula: String): Double? {
-        if (formula.isBlank() || formula.length > 80) return null
-        var index = 0
-        fun group(nested: Boolean): Double? {
-            var sum = 0.0
+    private fun value(s: String, labels: String): Double? {
+        val re = Regex("(?:^|[^a-z0-9])(?:" + labels + ")(?:[^a-z0-9]|$)\\\\s*(?:est|vaut|de|=|:)?\\\\s*(-?\\\\d+(?:\\\\.\\\\d+)?(?:e[+-]?\\\\d+)?)", RegexOption.IGNORE_CASE)
+        return re.find(s)?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.takeIf { it.isFinite() }
+    }
+
+    private fun has(s: String, words: String) = Regex("\\b(?:" + words + ")\\b").containsMatchIn(s)
+
+    private fun parseFormula(formula: String): Map<String, Int>? {
+        if (formula.isBlank() || formula.length > 100) return null
+        var i = 0
+        fun group(nested: Boolean): Map<String, Int>? {
+            val counts = linkedMapOf<String, Int>()
             var found = false
-            while (index < formula.length) {
-                val ch = formula[index]
+            while (i < formula.length) {
+                val ch = formula[i]
                 if (ch == ')' && nested) {
-                    index++
-                    return if (found) sum else null
+                    i++
+                    return if (found) counts else null
                 }
+                val part: Map<String, Int>
                 if (ch == '(') {
-                    index++
-                    val sub = group(true) ?: return null
-                    val start = index
-                    while (index < formula.length && formula[index].isDigit()) index++
-                    val mult = if (start == index) 1.0 else formula.substring(start, index).toDoubleOrNull() ?: return null
-                    sum += sub * mult
-                    found = true
-                    continue
+                    i++
+                    part = group(true) ?: return null
+                } else {
+                    if (!ch.isUpperCase()) return null
+                    val start = i++
+                    if (i < formula.length && formula[i].isLowerCase()) i++
+                    val symbol = formula.substring(start, i)
+                    if (symbol !in atomicMass) return null
+                    part = mapOf(symbol to 1)
                 }
-                if (!ch.isUpperCase()) return null
-                val start = index++
-                if (index < formula.length && formula[index].isLowerCase()) index++
-                val symbol = formula.substring(start, index)
-                val mass = atomicMass[symbol] ?: return null
-                val countStart = index
-                while (index < formula.length && formula[index].isDigit()) index++
-                val count = if (countStart == index) 1.0 else formula.substring(countStart, index).toDoubleOrNull() ?: return null
-                if (count <= 0 || count > 10000) return null
-                sum += mass * count
+                val startCount = i
+                while (i < formula.length && formula[i].isDigit()) i++
+                val multiplier = if (startCount == i) 1 else formula.substring(startCount, i).toIntOrNull() ?: return null
+                if (multiplier !in 1..10000) return null
+                for ((element, count) in part) {
+                    val next = (counts[element] ?: 0) + count * multiplier
+                    if (next > 100000) return null
+                    counts[element] = next
+                }
                 found = true
             }
-            return if (!nested && found) sum else null
+            return if (!nested && found) counts else null
         }
         val result = group(false) ?: return null
-        return result.takeIf { index == formula.length && it.isFinite() && it > 0 }
+        return result.takeIf { i == formula.length && it.isNotEmpty() }
     }
+
+    private fun molarMass(counts: Map<String, Int>): Double =
+        counts.entries.sumOf { (symbol, count) -> (atomicMass[symbol] ?: 0.0) * count }
 
     private fun findFormula(raw: String): String? {
-        val matches = Regex("\\b(?:[A-Z][a-z]?\\d*)+(?:\\([A-Z][a-z]?\\d*\\)\\d*)*\\b").findAll(raw)
-            .map { it.value }.toList()
-        return matches.firstOrNull { formulaMass(it) != null }
+        val candidates = Regex("(?<![A-Za-z])[A-Z][a-z]?(?:[0-9]+)?(?:\\([A-Z][a-z]?[0-9]*(?:[A-Z][a-z]?[0-9]*)*\\)[0-9]*)*(?![A-Za-z])")
+            .findAll(raw).map { it.value }.toList()
+        return candidates.firstOrNull { parseFormula(it) != null }
     }
 
-    private fun answer(title: String, formula: String, substitution: String, result: Double, unit: String): String {
-        if (!result.isFinite()) return "Calcul impossible : vérifiez les données et les unités."
-        val checked = MathEngine.evaluateExpression(substitution.substringAfter("=", "").trim())
-        if (checked != null) {
-            val tol = 1.0e-9 * maxOf(1.0, abs(result), abs(checked))
-            if (abs(result - checked) > tol) return "Vérification refusée : les deux calculs ne concordent pas."
-            return title + "\nFormule : " + formula + "\nApplication : " + substitution +
-                "\nContrôle mathématique : confirmé\nRésultat : " + MathEngine.fmt(checked) + " " + unit
+    private fun formulaComposition(formula: String): String? {
+        val counts = parseFormula(formula) ?: return null
+        val total = molarMass(counts)
+        if (total <= 0) return null
+        return counts.entries.joinToString("\n") { (element, count) ->
+            val percent = atomicMass.getValue(element) * count / total * 100.0
+            element + " : " + count + " atome(s), " + fmt(percent) + " % en masse"
         }
-        return title + "\nFormule : " + formula + "\nApplication : " + substitution +
-            "\nContrôle mathématique : indisponible\nRésultat : " + MathEngine.fmt(result) + " " + unit
+    }
+
+    private fun gcd(a: Int, b: Int): Int = if (b == 0) abs(a) else gcd(b, a % b)
+
+    /** Équilibre une équation simple par recherche entière et vérification de chaque élément. */
+    private fun balanceEquation(raw: String): String? {
+        val cleaned = raw.replace("→", "->").replace("=", "->")
+        val sides = cleaned.split("->", "=>")
+        if (sides.size != 2) return null
+        fun compounds(side: String): List<String> = side.split("+", "＋").map { it.trim().replace(Regex("^\\\\d+\\\\s*"), "") }
+        val left = compounds(sides[0])
+        val right = compounds(sides[1])
+        if (left.isEmpty() || right.isEmpty() || left.size + right.size > 7) return null
+        val all = left + right
+        val parsed = all.map { parseFormula(it) ?: return null }
+        val elements = parsed.flatMap { it.keys }.distinct()
+        if (elements.isEmpty() || elements.size > 6) return null
+        val target = IntArray(all.size) { 1 }
+        var solution: IntArray? = null
+        val maxCoefficient = 12
+        fun valid(): Boolean {
+            for (element in elements) {
+                var sum = 0
+                for (i in all.indices) {
+                    val sign = if (i < left.size) 1 else -1
+                    sum += sign * target[i] * (parsed[i][element] ?: 0)
+                }
+                if (sum != 0) return false
+            }
+            return true
+        }
+        fun search(pos: Int) {
+            if (solution != null) return
+            if (pos == target.size - 1) {
+                for (coefficient in 1..maxCoefficient) {
+                    target[pos] = coefficient
+                    if (valid()) {
+                        var divisor = target.fold(0) { acc, n -> gcd(acc, n) }
+                        if (divisor < 1) divisor = 1
+                        solution = IntArray(target.size) { target[it] / divisor }
+                        return
+                    }
+                }
+                return
+            }
+            for (coefficient in 1..maxCoefficient) {
+                target[pos] = coefficient
+                search(pos + 1)
+                if (solution != null) return
+            }
+        }
+        search(0)
+        val coefficients = solution ?: return "Je n'ai pas trouvé de coefficients simples. Vérifiez les formules et l'équation."
+        val lhs = left.indices.joinToString(" + ") { (if (coefficients[it] == 1) "" else coefficients[it].toString()) + left[it] }
+        val rhs = right.indices.joinToString(" + ") { val n = coefficients[left.size + it]; (if (n == 1) "" else n.toString()) + right[it] }
+        return "Équation équilibrée :\n" + lhs + " → " + rhs +
+            "\nVérification : le nombre d'atomes de chaque élément est identique des deux côtés."
+    }
+
+    private fun strongAcidBase(s: String): String? {
+        val concentration = value(s, "concentration|c")
+        val ph = value(s, "ph")
+        val poh = value(s, "poh")
+        val temperature25 = !has(s, "temperature") || (value(s, "temperature|t")?.let { abs(it - 25.0) < 0.01 } == true)
+        if (ph != null && has(s, "poh")) return answer("Relation pH–pOH", "pH + pOH = 14 (à 25 °C)",
+            "pOH = 14 - " + ph, 14.0 - ph, "")
+        if (poh != null && has(s, "ph")) return answer("Relation pH–pOH", "pH + pOH = 14 (à 25 °C)",
+            "pH = 14 - " + poh, 14.0 - poh, "")
+        if (concentration != null && concentration > 0 && has(s, "ph") &&
+            has(s, "acide|acide fort|hcl|hno3|hbr|hi")) {
+            val result = -kotlin.math.log10(concentration)
+            return answer("pH d'un acide fort monoprotique", "pH = -log10([H3O+])",
+                "pH = -log(" + concentration + ") / log(10)", result, "")
+                .replace("Contrôle mathématique : indisponible", "Hypothèse : dissociation totale, acide monoprotique, solution idéale.")
+        }
+        if (concentration != null && concentration > 0 && has(s, "ph") &&
+            has(s, "base forte|naoh|koh|lioh")) {
+            val result = 14.0 + kotlin.math.log10(concentration)
+            return answer("pH d'une base forte monohydroxylée", "pOH = -log10([OH−]) ; pH = 14 - pOH",
+                "pH = 14 + log(" + concentration + ") / log(10)", result, "")
+                .replace("Contrôle mathématique : indisponible", "Hypothèse : dissociation totale, base apportant un OH−, à 25 °C.")
+        }
+        return null
     }
 
     fun solve(raw: String): String? {
         val s = norm(raw)
-        if (!Regex("\\b(chimie|chimique|mole|mol|molaire|masse molaire|quantite de matiere|concentration|dilution|solute|solution|proportion|pourcentage massique|composition|entites|atomes|molecules|avogadro|formule brute|formule moleculaire|ph)\\b").containsMatchIn(s)) return null
+        if (!has(s, "chimie|chimique|mole|mol|molaire|masse molaire|quantite de matiere|concentration|dilution|solute|solution|proportion|pourcentage|composition|entites|atomes|molecules|avogadro|formule brute|formule moleculaire|ph|poh|reaction|equation chimique|gaz|pression|volume molaire|rendement|densite|masse volumique|combustion|titrage|dosage|acide|base")) return null
+
+        if (has(s, "equilibrer|equilibre|ajuster|balance") && (s.contains("->") || s.contains("→") || s.contains("="))) {
+            return balanceEquation(raw) ?: "Je n'ai pas pu lire cette équation. Écrivez les réactifs et les produits avec une flèche."
+        }
+
+        strongAcidBase(s)?.let { return it }
 
         val formula = findFormula(raw)
-        val molarMass = formula?.let { formulaMass(it) }
-        if (molarMass != null && Regex("\\b(masse molaire|masse mol|molaire|calculer m)\\b").containsMatchIn(s)) {
+        val counts = formula?.let { parseFormula(it) }
+        val mm = counts?.let { molarMass(it) }
+
+        if (formula != null && mm != null && has(s, "masse molaire|masse mol|molaire")) {
             return answer("Masse molaire de " + formula, "M = somme des masses atomiques",
-                "M = " + molarMass, molarMass, "g/mol")
+                "M = " + mm, mm, "g/mol")
+        }
+        if (formula != null && has(s, "pourcentage|proportion|composition|pourcentage massique|proportion massique")) {
+            val detail = formulaComposition(formula)
+            if (detail != null) return "Composition massique de " + formula + " :\n" + detail +
+                "\nLa somme des pourcentages est égale à 100 % (à l'arrondi près)."
         }
 
-        val massRaw = number(s, "masse de la substance|masse du solute|masse|m")
-        val mass = massRaw?.let {
-            if (Regex("\\bkg\\b|kilogramme").containsMatchIn(s)) it * 1000.0 else it
-        }
-        val amount = number(s, "quantite de matiere|nombre de moles|quantite|n")
-        val molar = number(s, "masse molaire|molaire|m")
-        val entities = number(s, "nombre d entites|nombre de molecules|nombre d atomes|entites|molecules|atomes|n")
-        val volumeRaw = number(s, "volume|v")
-        val volume = volumeRaw?.let {
-            if (Regex("\\bml\\b|millilitre").containsMatchIn(s)) it / 1000.0 else it
-        }
-        val concentration = number(s, "concentration molaire|concentration|c")
+        val massValue = value(s, "masse de la substance|masse du solute|masse de la solution|masse totale|masse|m")
+        val mass = massValue?.let { if (has(s, "kg|kilogramme")) it * 1000.0 else it }
+        val amount = value(s, "quantite de matiere|nombre de moles|quantite|n")
+        val molar = value(s, "masse molaire|molaire|m")
+        val entities = value(s, "nombre d'entites|nombre de molecules|nombre d'atomes|entites|molecules|atomes|n")
+        val volumeValue = value(s, "volume de solution|volume|v")
+        val volume = volumeValue?.let { if (has(s, "ml|millilitre")) it / 1000.0 else it }
+        val concentration = value(s, "concentration molaire|concentration|c")
 
-        if (mass != null && molar != null && molar > 0 && Regex("\\b(mole|mol|quantite de matiere|quantite)\\b").containsMatchIn(s))
+        if (mass != null && molar != null && molar > 0 && has(s, "mole|mol|quantite de matiere|quantite"))
             return answer("Quantité de matière", "n = m / M", "n = " + mass + " / " + molar, mass / molar, "mol")
-        if (amount != null && molar != null && Regex("\\bmasse\\b").containsMatchIn(s))
+        if (amount != null && molar != null && has(s, "masse")) 
             return answer("Masse", "m = n × M", "m = " + amount + " * " + molar, amount * molar, "g")
-        if (mass != null && amount != null && amount > 0 && Regex("\\bmasse molaire\\b").containsMatchIn(s))
+        if (mass != null && amount != null && amount > 0 && has(s, "masse molaire"))
             return answer("Masse molaire", "M = m / n", "M = " + mass + " / " + amount, mass / amount, "g/mol")
+        if (formula != null && mm != null && mass != null && has(s, "quantite|mole|mol"))
+            return answer("Quantité de matière", "n = m / M", "n = " + mass + " / " + mm, mass / mm, "mol")
+        if (formula != null && mm != null && amount != null && has(s, "masse"))
+            return answer("Masse d'une quantité de " + formula, "m = n × M", "m = " + amount + " * " + mm, amount * mm, "g")
 
-        if (entities != null && Regex("\\b(mole|mol|avogadro|quantite de matiere)\\b").containsMatchIn(s))
+        if (entities != null && has(s, "mole|mol|avogadro|quantite de matiere"))
             return answer("Quantité de matière", "n = N / NA", "n = " + entities + " / " + NA, entities / NA, "mol")
-        if (amount != null && Regex("\\b(entites|molecules|atomes|avogadro|nombre)\\b").containsMatchIn(s))
+        if (amount != null && has(s, "entites|molecules|atomes|avogadro|nombre"))
             return answer("Nombre d'entités", "N = n × NA", "N = " + amount + " * " + NA, amount * NA, "entités")
 
-        if (amount != null && volume != null && volume > 0 && Regex("\\bconcentration\\b").containsMatchIn(s))
+        if (amount != null && volume != null && volume > 0 && has(s, "concentration"))
             return answer("Concentration molaire", "C = n / V", "C = " + amount + " / " + volume, amount / volume, "mol/L")
-        if (concentration != null && volume != null && Regex("\\bquantite|\\bmole|\\bmol\\b").containsMatchIn(s))
+        if (concentration != null && volume != null && has(s, "quantite|mole|mol"))
             return answer("Quantité de matière", "n = C × V", "n = " + concentration + " * " + volume, concentration * volume, "mol")
-        if (amount != null && concentration != null && concentration > 0 && Regex("\\bvolume\\b").containsMatchIn(s))
+        if (amount != null && concentration != null && concentration > 0 && has(s, "volume"))
             return answer("Volume de solution", "V = n / C", "V = " + amount + " / " + concentration, amount / concentration, "L")
 
-        val c1 = number(s, "c1|concentration initiale")
-        val v1 = number(s, "v1|volume initial")
-        val c2 = number(s, "c2|concentration finale")
-        val v2 = number(s, "v2|volume final")
-        if (c1 != null && v1 != null && c2 != null && Regex("\\b(dilution|diluer)\\b").containsMatchIn(s))
-            return answer("Volume final après dilution", "C1 × V1 = C2 × V2", "V2 = (" + c1 + " * " + v1 + ") / " + c2,
-                if (c2 == 0.0) Double.NaN else c1 * v1 / c2, "même unité que V1")
-        if (c1 != null && v1 != null && v2 != null && v2 > 0 && Regex("\\b(dilution|diluer|concentration finale)\\b").containsMatchIn(s))
-            return answer("Concentration finale", "C2 = C1 × V1 / V2", "C2 = (" + c1 + " * " + v1 + ") / " + v2,
-                c1 * v1 / v2, "même unité que C1")
+        val c1 = value(s, "c1|concentration initiale")
+        val v1 = value(s, "v1|volume initial")
+        val c2 = value(s, "c2|concentration finale")
+        val v2 = value(s, "v2|volume final")
+        if (c1 != null && v1 != null && c2 != null && c2 != 0.0 && has(s, "dilution|diluer|v2"))
+            return answer("Volume final après dilution", "C1 × V1 = C2 × V2",
+                "V2 = (" + c1 + " * " + v1 + ") / " + c2, c1 * v1 / c2, "même unité que V1")
+        if (c1 != null && v1 != null && v2 != null && v2 > 0 && has(s, "dilution|diluer|concentration finale"))
+            return answer("Concentration finale", "C2 = C1 × V1 / V2",
+                "C2 = (" + c1 + " * " + v1 + ") / " + v2, c1 * v1 / v2, "même unité que C1")
 
-        val soluteMass = number(s, "masse du solute|masse de solute|masse solute")
-        val solutionMass = number(s, "masse de la solution|masse solution|masse totale")
-        if (soluteMass != null && solutionMass != null && solutionMass > 0 && Regex("\\b(pourcentage|proportion|massique|composition)\\b").containsMatchIn(s))
+        val soluteMass = value(s, "masse du solute|masse de solute|masse solute")
+        val solutionMass = value(s, "masse de la solution|masse solution|masse totale")
+        val percentage = value(s, "pourcentage|titre massique|fraction massique")
+        if (soluteMass != null && solutionMass != null && solutionMass > 0 && has(s, "pourcentage|proportion|massique|composition"))
             return answer("Pourcentage massique", "w = (m soluté / m solution) × 100",
                 "w = (" + soluteMass + " / " + solutionMass + ") * 100", soluteMass / solutionMass * 100, "%")
+        if (percentage != null && solutionMass != null && has(s, "masse du solute|masse de solute"))
+            return answer("Masse de soluté", "m(soluté) = w × m(solution) / 100",
+                "m = " + percentage + " * " + solutionMass + " / 100", percentage * solutionMass / 100, "g")
 
-        if (formula != null && molarMass != null && Regex("\\b(formule brute|formule moleculaire|composition)\\b").containsMatchIn(s))
-            return answer("Masse molaire de la formule " + formula, "M = somme des masses atomiques",
-                "M = " + molarMass, molarMass, "g/mol")
+        val density = value(s, "masse volumique|densite|rho")
+        if (mass != null && volume != null && volume > 0 && has(s, "masse volumique|densite"))
+            return answer("Masse volumique", "ρ = m / V", "rho = " + mass + " / " + volume, mass / volume, "g/L")
+        if (density != null && volume != null && has(s, "masse"))
+            return answer("Masse", "m = ρ × V", "m = " + density + " * " + volume, density * volume, "g")
+        if (mass != null && density != null && density > 0 && has(s, "volume"))
+            return answer("Volume", "V = m / ρ", "V = " + mass + " / " + density, mass / density, "L")
 
-        return "J'ai reconnu une question de chimie, mais il me manque une donnée ou une précision. Indiquez les valeurs avec leurs unités et la grandeur à calculer."
+        val pressure = value(s, "pression|p")
+        val tempC = value(s, "temperature|t")
+        val tempK = tempC?.let { if (has(s, "celsius|degres|°c")) it + 273.15 else it }
+        if (pressure != null && volume != null && amount != null && tempK != null && tempK > 0 && has(s, "gaz|ideal|clapeyron"))
+            return answer("Gaz parfait", "P × V = n × R × T ; P = nRT/V",
+                "P = " + amount + " * " + R + " * " + tempK + " / " + volume,
+                amount * R * tempK / volume, "Pa (si V en m³)")
+        if (pressure != null && volume != null && tempK != null && tempK > 0 && has(s, "gaz|ideal|clapeyron"))
+            return answer("Quantité de matière d'un gaz parfait", "n = P × V / (R × T)",
+                "n = " + pressure + " * " + volume + " / (" + R + " * " + tempK + ")",
+                pressure * volume / (R * tempK), "mol")
+        if (amount != null && tempC != null && has(s, "volume molaire|volume de gaz"))
+            return answer("Volume molaire à CNTP (approximation)", "V = n × Vm ; Vm ≈ 22,414 L/mol",
+                "V = " + amount + " * " + VM, amount * VM, "L")
+
+        val energy = value(s, "energie|chaleur|q")
+        val specificHeat = value(s, "capacite thermique massique|chaleur massique|c")
+        val deltaT = value(s, "variation de temperature|delta t|ecart de temperature")
+        if (mass != null && specificHeat != null && deltaT != null && has(s, "chaleur|energie|thermique"))
+            return answer("Chaleur échangée", "Q = m × c × ΔT",
+                "Q = " + mass + " * " + specificHeat + " * " + deltaT,
+                mass * specificHeat * deltaT, "J")
+        if (energy != null && mass != null && deltaT != null && mass != 0.0 && deltaT != 0.0 && has(s, "capacite thermique|chaleur massique"))
+            return answer("Capacité thermique massique", "c = Q / (m × ΔT)",
+                "c = " + energy + " / (" + mass + " * " + deltaT + ")",
+                energy / (mass * deltaT), "J/(kg·K)")
+
+        val yieldPercent = value(s, "rendement|pourcentage de rendement")
+        val theoretical = value(s, "quantite theorique|masse theorique|rendement theorique")
+        val actual = value(s, "quantite reelle|masse reelle|produit obtenu|rendement reel")
+        if (actual != null && theoretical != null && theoretical > 0 && has(s, "rendement"))
+            return answer("Rendement", "η = (valeur expérimentale / valeur théorique) × 100",
+                "eta = (" + actual + " / " + theoretical + ") * 100", actual / theoretical * 100, "%")
+        if (yieldPercent != null && theoretical != null && has(s, "masse reelle|quantite reelle|produit obtenu"))
+            return answer("Quantité réellement obtenue", "valeur réelle = η × valeur théorique / 100",
+                "m = " + yieldPercent + " * " + theoretical + " / 100",
+                yieldPercent * theoretical / 100, "même unité que la valeur théorique")
+
+        return "J'ai reconnu une question de chimie, mais il me manque une donnée ou une précision. Donnez les valeurs avec leurs unités et indiquez la grandeur recherchée. Pour une équation, écrivez par exemple : H2 + O2 -> H2O."
     }
 }
