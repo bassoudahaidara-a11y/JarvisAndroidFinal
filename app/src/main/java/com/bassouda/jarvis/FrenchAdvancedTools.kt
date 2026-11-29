@@ -145,7 +145,7 @@ object FrenchAdvancedTools {
         return SentenceAnalysis(
             words.size, sentenceCount, clauseCount, type, polarity, connectors, repeated,
             raw.trim().firstOrNull()?.isUpperCase() == true,
-            raw.trim().lastOrNull() in listOf('.', '?', '!', ';', ':')
+            raw.trim().lastOrNull()?.let { it in setOf('.', '?', '!', ';', ':') } == true
         )
     }
 
