@@ -67,7 +67,7 @@ object BiologyEngine {
 
     fun solve(raw: String): String? {
         val s = norm(raw)
-        val biologyWords = "biologie|biologique|vivant|etre vivant|organisme|organismes|cellule|cellules|cytoplasme|membrane|noyau|organite|organites|mitochondrie|mitochondries|chloroplaste|chloroplastes|chlorophylle|vacuole|vacuoles|ribosome|ribosomes|adn|arn|gene|genes|genetique|chromosome|chromosomes|heredite|allele|alleles|genotype|phenotype|mendel|mitose|meiose|division cellulaire|reproduction|fecondation|gamete|gametes|anatomie|organe|organes|appareil|systeme nerveux|photosynthese|respiration cellulaire|ecosysteme|ecosystemes|ecologie|evolution|bacterie|bacteries|virus|champignon|champignons|plante|vegetal|animal|tissu|tissus|sang|coeur|poumon|cerveau|digestion|immunitaire|enzyme|enzymes|proteine|proteines|nutrition|classification|espece|especes|racine|feuille|fleur|graine|pollinisation|hormone|hormones|rein|reins|muscle|squelette|os|neurone|anticorps|microbe|microorganisme|microorganismes|biodiversite|selection naturelle|fossile|fossiles|adaptation|respiration|respiratoire|digestif|cardiovasculaire|urinaire|endocrinien|osseux|immunite|circulation|reproduction|globule rouge|globules rouges|globule blanc|globules blancs|plaquette|plaquettes|xyleme|phloeme|seve|alveole|alveoles|mutation|mutations|vaccin|vaccination|sante|maladie|maladies|fermentation|animal|animaux|zoologie|botanique|fleur|pollinisation"
+        val biologyWords = "biologie|biologique|vivant|etre vivant|organisme|organismes|croisement|cellule|cellules|cytoplasme|membrane|noyau|organite|organites|mitochondrie|mitochondries|chloroplaste|chloroplastes|chlorophylle|vacuole|vacuoles|ribosome|ribosomes|adn|arn|gene|genes|genetique|chromosome|chromosomes|heredite|allele|alleles|genotype|phenotype|mendel|mitose|meiose|division cellulaire|reproduction|fecondation|gamete|gametes|anatomie|organe|organes|appareil|systeme nerveux|photosynthese|respiration cellulaire|ecosysteme|ecosystemes|ecologie|evolution|bacterie|bacteries|virus|champignon|champignons|plante|vegetal|animal|tissu|tissus|sang|coeur|poumon|cerveau|digestion|immunitaire|enzyme|enzymes|proteine|proteines|nutrition|classification|espece|especes|racine|feuille|fleur|graine|pollinisation|hormone|hormones|rein|reins|muscle|squelette|os|neurone|anticorps|microbe|microorganisme|microorganismes|biodiversite|selection naturelle|fossile|fossiles|adaptation|respiration|respiratoire|digestif|cardiovasculaire|urinaire|endocrinien|osseux|immunite|circulation|reproduction|globule rouge|globules rouges|globule blanc|globules blancs|plaquette|plaquettes|xyleme|phloeme|seve|alveole|alveoles|mutation|mutations|vaccin|vaccination|sante|maladie|maladies|fermentation|animal|animaux|zoologie|botanique|fleur|pollinisation"
         if (!has(s, biologyWords)) return null
 
         genetics(raw)?.let { return it }
@@ -105,6 +105,38 @@ Principales parties :
 • Chloroplastes : réalisent la photosynthèse chez les végétaux et algues concernés.
 
 Les bactéries sont des cellules procaryotes : elles n'ont pas de noyau délimité par une membrane.""".trim())
+        }
+
+        if (has(s, "virus|virale") && has(s, "bacterie|bacteries")) {
+            return section("Différence entre une bactérie et un virus", """
+Bactérie :
+• Être vivant unicellulaire procaryote.
+• Possède une membrane, du cytoplasme, des ribosomes et de l'ADN.
+• Peut se reproduire par division cellulaire dans des conditions adaptées.
+• Certaines bactéries sont utiles, d'autres peuvent provoquer des infections.
+
+Virus :
+• Agent infectieux acellulaire.
+• Constitué d'un matériel génétique (ADN ou ARN) entouré d'une capside, parfois d'une enveloppe.
+• Ne se multiplie qu'en utilisant une cellule hôte.
+• Les antibiotiques n'agissent pas contre les virus.""".trim())
+        }
+
+        if (has(s, "adn") && has(s, "arn") && has(s, "difference|comparer|compare")) {
+            return section("Différence entre ADN et ARN", """
+ADN :
+• Contient le sucre désoxyribose.
+• Utilise les bases A, T, C et G.
+• Est généralement constitué de deux brins complémentaires.
+• Sert de support durable à l'information génétique.
+
+ARN :
+• Contient le sucre ribose.
+• Utilise les bases A, U, C et G.
+• Est généralement constitué d'un seul brin.
+• Intervient notamment dans l'expression de l'information génétique.
+
+L'ARN messager transporte une copie de l'information d'un gène vers les ribosomes, où les protéines sont assemblées.""".trim())
         }
 
         if (has(s, "procaryote|eucaryote|bacterie|bacteries")) {
@@ -166,6 +198,23 @@ MÉIOSE :
 • Participe à la formation des gamètes chez les animaux et favorise la diversité génétique.
 
 La mitose conserve le nombre de chromosomes ; la méiose le réduit de moitié.""".trim())
+        }
+
+        if (has(s, "photosynthese") && has(s, "respiration cellulaire") && has(s, "difference|comparer|compare")) {
+            return section("Photosynthèse et respiration cellulaire", """
+Photosynthèse :
+• Utilise l'énergie lumineuse.
+• Consomme du dioxyde de carbone et de l'eau.
+• Fabrique de la matière organique et libère du dioxygène.
+• Se déroule dans les chloroplastes chez les végétaux concernés.
+
+Respiration cellulaire :
+• Récupère l'énergie chimique de molécules organiques.
+• Utilise généralement du dioxygène dans la respiration aérobie.
+• Produit du dioxyde de carbone, de l'eau et de l'ATP.
+• Se déroule en partie dans les mitochondries chez les cellules eucaryotes.
+
+Les deux processus sont complémentaires dans les écosystèmes, mais ils ne sont pas simplement l'inverse l'un de l'autre dans tous leurs mécanismes.""".trim())
         }
 
         if (has(s, "photosynthese|chlorophylle|chloroplaste")) {
