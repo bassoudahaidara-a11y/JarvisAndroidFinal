@@ -1,229 +1,438 @@
 package com.bassouda.jarvis
 
 import java.text.Normalizer
-import kotlin.math.abs
 
 /**
- * Moteur pédagogique de biologie hors ligne.
- * Il fournit des explications structurées et quelques calculs simples de génétique.
- * Les pourcentages calculés sont recoupés avec MathEngine lorsqu'il peut les évaluer.
+ * Moteur de biologie pédagogique, entièrement local et indépendant des moteurs
+ * de mathématiques et de physique.
+ *
+ * Il reconnaît des formulations variées en français et produit des explications
+ * adaptées aux notions scolaires : définitions, rôles, structures, mécanismes,
+ * comparaisons et exemples.
  */
 object BiologyEngine {
     private fun norm(raw: String): String =
         Normalizer.normalize(raw.lowercase(), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
             .replace("’", "'")
+            .replace("œ", "oe")
+            .replace("æ", "ae")
             .replace("×", "x")
+            .replace(Regex("[!?.,;:]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
 
     private fun has(s: String, words: String): Boolean =
-        Regex("\\b(?:" + words + ")\\b").containsMatchIn(s)
-
-    private fun checkedPercent(part: Int, total: Int): String {
-        if (total <= 0) return "Calcul non disponible."
-        val expression = "$part * 100 / $total"
-        val result = part.toDouble() * 100.0 / total.toDouble()
-        val checked = MathEngine.evaluateExpression(expression)
-        if (checked != null && abs(checked - result) < 1e-9) {
-            return MathEngine.fmt(checked) + " % (contrôle mathématique confirmé)"
+        words.split("|").any { word ->
+            val w = word.trim()
+            w.isNotEmpty() && Regex("(^|\\\\s)" + Regex.escape(w) + "($|\\\\s)").containsMatchIn(s)
         }
-        return MathEngine.fmt(result) + " % (contrôle mathématique indisponible)"
-    }
+
+    private fun section(title: String, body: String): String = "$title\\n$body"
 
     private fun genetics(raw: String): String? {
         val match = Regex("\\b([A-Za-z]{2})\\s*(?:x|×|/|\\*)\\s*([A-Za-z]{2})\\b").find(raw)
             ?: return null
-        val parent1 = match.groupValues[1]
-        val parent2 = match.groupValues[2]
-        val gene1 = parent1[0].uppercaseChar()
-        val gene2 = parent2[0].uppercaseChar()
-        if (gene1 != gene2) return "Pour ce calcul simple, utilisez deux allèles du même gène (par exemple Aa x Aa)."
-        val gametes1 = listOf(parent1[0].toString(), parent1[1].toString())
-        val gametes2 = listOf(parent2[0].toString(), parent2[1].toString())
-        val offspring = mutableListOf<String>()
-        for (a in gametes1) for (b in gametes2) {
-            val pair = listOf(a, b).sortedWith(compareBy<String> { if (it[0].isUpperCase()) 0 else 1 }.thenBy { it })
-            offspring.add(pair.joinToString(""))
+        val p1 = match.groupValues[1]
+        val p2 = match.groupValues[2]
+        if (p1[0].uppercaseChar() != p2[0].uppercaseChar()) {
+            return "Pour ce modèle de croisement à un seul gène, les deux parents doivent utiliser les mêmes symboles d'allèles, par exemple Aa x Aa ou Aa x aa."
         }
-        val counts = offspring.groupingBy { it }.eachCount().toSortedMap()
-        val dominant = offspring.count { it.any { allele -> allele[0].isUpperCase() } }
-        val recessive = offspring.size - dominant
-        val genotype = counts.entries.joinToString(", ") { it.key + " : " + it.value + "/4" }
-        return "Croisement génétique ${parent1} × ${parent2}\n" +
-            "Gamètes possibles : ${gametes1.distinct().joinToString(" et ")} pour le parent 1 ; " +
-            "${gametes2.distinct().joinToString(" et ")} pour le parent 2.\n" +
-            "Génotypes possibles : $genotype.\n" +
-            "Phénotype dominant : ${checkedPercent(dominant, 4)}.\n" +
-            "Phénotype récessif : ${checkedPercent(recessive, 4)}.\n" +
-            "Hypothèse : un seul gène, dominance complète, ségrégation mendélienne classique."
+        val gametes1 = listOf(p1[0].toString(), p1[1].toString()).distinct()
+        val gametes2 = listOf(p2[0].toString(), p2[1].toString()).distinct()
+        val children = mutableListOf<String>()
+        for (a in listOf(p1[0].toString(), p1[1].toString())) {
+            for (b in listOf(p2[0].toString(), p2[1].toString())) {
+                val pair = listOf(a, b).sortedWith(
+                    compareBy<String> { if (it[0].isUpperCase()) 0 else 1 }.thenBy { it }
+                )
+                children.add(pair.joinToString(""))
+            }
+        }
+        val counts = children.groupingBy { it }.eachCount().toSortedMap()
+        val dominant = children.count { genotype -> genotype.any { it.isUpperCase() } }
+        val recessive = children.size - dominant
+        fun percent(n: Int) = (n * 25).toString() + " %"
+        val genotypeText = counts.entries.joinToString(", ") { "${it.key} : ${it.value}/4" }
+        return buildString {
+            append("Croisement génétique : $p1 × $p2\\n")
+            append("Gamètes du parent 1 : ${gametes1.joinToString(" et ")}.\\n")
+            append("Gamètes du parent 2 : ${gametes2.joinToString(" et ")}.\\n")
+            append("Génotypes possibles : $genotypeText.\\n")
+            append("Phénotype dominant : ${percent(dominant)}.\\n")
+            append("Phénotype récessif : ${percent(recessive)}.\\n")
+            append("Hypothèses : un seul gène, deux allèles, dominance complète et transmission mendélienne classique.")
+        }
     }
 
     fun solve(raw: String): String? {
         val s = norm(raw)
-        if (!has(s, "biologie|biologique|cellule|cellules|organisme|organismes|vivant|adn|arn|gene|genes|genetique|chromosome|chromosomes|mitose|meiose|heredite|reproduction|anatomie|organe|organes|appareil|systeme nerveux|photosynthese|respiration cellulaire|ecosysteme|ecosystemes|evolution|bacterie|bacteries|plante|vegetal|animal|tissu|tissus|sang|coeur|poumon|cerveau|digestion|immunitaire|enzyme|enzymes|protein|proteine|nutrition|ecologie|classification|espece|especes")) return null
+        val biologyWords = "biologie|biologique|vivant|etre vivant|organisme|organismes|cellule|cellules|cytoplasme|membrane|noyau|organite|organites|mitochondrie|mitochondries|ribosome|ribosomes|adn|arn|gene|genes|genetique|chromosome|chromosomes|heredite|allele|alleles|genotype|phenotype|mendel|mitose|meiose|division cellulaire|reproduction|fecondation|gamete|gametes|anatomie|organe|organes|appareil|systeme nerveux|photosynthese|respiration cellulaire|ecosysteme|ecosystemes|ecologie|evolution|bacterie|bacteries|virus|champignon|champignons|plante|vegetal|animal|tissu|tissus|sang|coeur|poumon|cerveau|digestion|immunitaire|enzyme|enzymes|proteine|proteines|nutrition|classification|espece|especes|racine|feuille|fleur|graine|pollinisation|hormone|hormones|rein|reins|muscle|squelette|os|neurone|anticorps|microbe|microorganisme|microorganismes|biodiversite|selection naturelle|fossile|fossiles|adaptation|respiration|circulation|reproduction"
+        if (!has(s, biologyWords)) return null
 
         genetics(raw)?.let { return it }
 
-        if (has(s, "cellule|cellules|biologie cellulaire")) {
-            if (has(s, "vegetale|plante|animal|animale|difference|comparer")) {
-                return "Cellule végétale et cellule animale\n" +
-                    "Points communs : membrane plasmique, cytoplasme, noyau (chez les eucaryotes), mitochondries, ribosomes et ADN.\n" +
-                    "Cellule végétale : possède généralement une paroi de cellulose, une grande vacuole centrale et des chloroplastes dans les parties photosynthétiques.\n" +
-                    "Cellule animale : ne possède ni paroi de cellulose ni chloroplastes ; ses vacuoles sont généralement petites.\n" +
-                    "Attention : toutes les cellules végétales ne possèdent pas de chloroplastes."
+        if (has(s, "cellule|cellules|biologie cellulaire|structure cellulaire|organite|organites|membrane plasmique|cytoplasme|noyau")) {
+            if (has(s, "difference|comparer|compare|vegetale|vegetal|animale|animal")) {
+                return section("Cellule végétale et cellule animale", """
+Points communs :
+• Membrane plasmique : délimite la cellule et régule les échanges.
+• Cytoplasme : milieu où se déroulent de nombreuses réactions.
+• Noyau chez les cellules eucaryotes : contient l'essentiel de l'information génétique.
+• Mitochondries et ribosomes : présents dans les deux types de cellules.
+
+Cellule végétale :
+• Paroi principalement constituée de cellulose.
+• Grande vacuole centrale dans de nombreuses cellules.
+• Chloroplastes dans les cellules des parties photosynthétiques.
+
+Cellule animale :
+• Pas de paroi de cellulose ni de chloroplastes.
+• Vacuoles généralement petites.
+Attention : toutes les cellules végétales ne possèdent pas de chloroplastes, par exemple de nombreuses cellules des racines.""".trim())
             }
-            return "La cellule est l'unité structurale et fonctionnelle de base des êtres vivants.\n" +
-                "Principales structures :\n" +
-                "• Membrane plasmique : délimite la cellule et contrôle les échanges.\n" +
-                "• Cytoplasme : milieu où se déroulent de nombreuses réactions.\n" +
-                "• Noyau : contient l'essentiel de l'ADN des cellules eucaryotes.\n" +
-                "• Mitochondries : participent à la production d'ATP par respiration cellulaire.\n" +
-                "• Ribosomes : fabriquent les protéines.\n" +
-                "• Réticulum endoplasmique et appareil de Golgi : fabriquent, modifient et transportent certaines molécules.\n" +
-                "• Chloroplastes : réalisent la photosynthèse chez les végétaux et algues concernés."
+            return section("La cellule", """
+La cellule est l'unité structurale et fonctionnelle de base des êtres vivants.
+
+Principales parties :
+• Membrane plasmique : enveloppe qui contrôle les échanges avec le milieu.
+• Cytoplasme : contenu cellulaire où se trouvent les organites.
+• Noyau : compartiment contenant l'essentiel de l'ADN chez les eucaryotes.
+• Mitochondries : participent à la respiration cellulaire et à la production d'ATP.
+• Ribosomes : assurent la synthèse des protéines.
+• Réticulum endoplasmique : intervient dans la fabrication et le transport de molécules.
+• Appareil de Golgi : modifie, trie et expédie certaines molécules.
+• Chloroplastes : réalisent la photosynthèse chez les végétaux et algues concernés.
+
+Les bactéries sont des cellules procaryotes : elles n'ont pas de noyau délimité par une membrane.""".trim())
         }
 
         if (has(s, "procaryote|eucaryote|bacterie|bacteries")) {
-            return "Cellules procaryotes et eucaryotes\n" +
-                "Procaryote : pas de noyau délimité par une membrane ; l'ADN se trouve dans une région appelée nucléoïde. Les bactéries en sont des exemples.\n" +
-                "Eucaryote : possède un noyau et des organites membranaires ; animaux, végétaux, champignons et protistes en sont des exemples."
+            return section("Cellules procaryotes et eucaryotes", """
+Procaryotes :
+• Pas de noyau entouré d'une membrane.
+• ADN localisé dans une région appelée nucléoïde.
+• Organisation généralement plus simple.
+• Les bactéries et les archées sont des procaryotes.
+
+Eucaryotes :
+• Possèdent un noyau contenant l'ADN.
+• Possèdent des organites membranaires.
+• Comprennent les animaux, les végétaux, les champignons et les protistes.""".trim())
         }
 
         if (has(s, "adn|arn|gene|genes|chromosome|chromosomes|heredite|genetique")) {
-            return "ADN, gène et chromosome\n" +
-                "• ADN : molécule qui porte l'information génétique, formée de nucléotides.\n" +
-                "• Gène : portion d'ADN qui contribue à la production d'un ARN fonctionnel ou d'un produit biologique.\n" +
-                "• Chromosome : structure constituée d'une longue molécule d'ADN associée à des protéines.\n" +
-                "Un chromosome contient de nombreux gènes. Un gène occupe une position précise appelée locus."
+            return section("ADN, gène et chromosome", """
+• ADN : molécule en double hélice qui porte l'information génétique. Elle est constituée de nucléotides contenant les bases A, T, C et G.
+• ARN : molécule généralement simple brin, impliquée dans l'expression de l'information génétique. Dans l'ARN, l'uracile U remplace la thymine T.
+• Gène : portion d'ADN qui contribue à produire un ARN fonctionnel ou un produit biologique.
+• Chromosome : structure constituée d'ADN associé à des protéines.
+• Allèle : version possible d'un même gène.
+• Génotype : composition génétique d'un individu pour un ou plusieurs caractères.
+• Phénotype : ensemble des caractères observables, influencés par les gènes et l'environnement.
+
+Un chromosome contient de nombreux gènes. Un gène occupe une position appelée locus.""".trim())
         }
 
         if (has(s, "dominant|recessif|allele|alleles|genotype|phenotype|mendel")) {
-            return "Notions fondamentales de génétique mendélienne\\n" +
-                "Allèle : version d'un gène. Génotype : combinaison d'allèles d'un individu pour un caractère. Phénotype : caractère observable, influencé par le génotype et l'environnement.\\n" +
-                "Dans un modèle de dominance complète, un allèle dominant peut déterminer le phénotype chez un hétérozygote ; l'allèle récessif ne s'exprime alors au phénotype que lorsqu'il est présent en deux exemplaires.\\n" +
-                "Cette règle est un modèle simplifié : de nombreux caractères réels dépendent de plusieurs gènes et de l'environnement."
+            return section("Génétique mendélienne", """
+Allèle dominant : dans un modèle de dominance complète, il peut déterminer le phénotype chez un individu hétérozygote.
+Allèle récessif : dans ce même modèle, son effet est visible au phénotype lorsqu'il est présent en deux exemplaires.
+Homozygote : possède deux allèles identiques pour un gène.
+Hétérozygote : possède deux allèles différents.
+Génotype : combinaison des allèles.
+Phénotype : caractère observable.
+
+Exemple : si A est dominant sur a :
+• AA : homozygote dominant.
+• Aa : hétérozygote, phénotype dominant.
+• aa : homozygote récessif, phénotype récessif.
+
+Il s'agit d'un modèle simplifié. De nombreux caractères dépendent de plusieurs gènes et de l'environnement.""".trim())
         }
 
-        if (has(s, "enzyme|enzymes")) {
-            return "Les enzymes sont des catalyseurs biologiques, généralement des protéines, qui accélèrent des réactions chimiques sans être consommés au cours de la réaction.\\n" +
-                "Leur activité dépend notamment de la température, du pH, de la concentration en substrat et de la structure de l'enzyme. Une température ou un pH extrême peut modifier sa forme et diminuer son activité."
+        if (has(s, "mitose|meiose|division cellulaire")) {
+            return section("Mitose et méiose", """
+MITOSE :
+• Une seule division cellulaire.
+• Produit généralement deux cellules filles.
+• Conserve le nombre de chromosomes de la cellule mère.
+• Participe à la croissance, au renouvellement et à la réparation des tissus.
+
+MÉIOSE :
+• Deux divisions successives après une seule réplication de l'ADN.
+• Produit généralement quatre cellules haploïdes.
+• Réduit de moitié le nombre de chromosomes.
+• Participe à la formation des gamètes chez les animaux et favorise la diversité génétique.
+
+La mitose conserve le nombre de chromosomes ; la méiose le réduit de moitié.""".trim())
         }
 
-        if (has(s, "endocrinien|hormone|hormones|glande|glandes")) {
-            return "Système endocrinien\\n" +
-                "Il comprend des glandes et des cellules qui libèrent des hormones dans le sang. Les hormones agissent sur des cellules cibles possédant les récepteurs adaptés.\\n" +
-                "Exemples : le pancréas participe à la régulation de la glycémie avec l'insuline et le glucagon ; la thyroïde produit notamment des hormones qui influencent le métabolisme."
-        }
+        if (has(s, "photosynthese|chlorophylle|chloroplaste")) {
+            return section("Photosynthèse", """
+Définition : la photosynthèse est un processus par lequel les organismes photosynthétiques utilisent l'énergie lumineuse pour fabriquer de la matière organique à partir de matière minérale.
 
-        if (has(s, "os|osseux|squelette|muscle|musculaire|articulation")) {
-            return "Système locomoteur\\n" +
-                "Le squelette soutient le corps, protège certains organes et sert de point d'attache aux muscles. Les articulations relient les os.\\n" +
-                "Les muscles squelettiques se contractent et tirent sur les os par l'intermédiaire des tendons, ce qui produit le mouvement."
-        }
+Bilan simplifié :
+6 CO₂ + 6 H₂O + lumière → C₆H₁₂O₆ + 6 O₂
 
-        if (has(s, "rein|reins|urinaire|urine|excretion")) {
-            return "Appareil urinaire\\n" +
-                "Les reins filtrent le sang, participent à l'équilibre de l'eau et des ions et contribuent à l'élimination de déchets sous forme d'urine.\\n" +
-                "L'urine passe des reins aux uretères, est stockée dans la vessie puis évacuée par l'urètre."
-        }
+Chez les plantes, elle se déroule dans les chloroplastes. La chlorophylle absorbe une partie de l'énergie lumineuse. Le dioxyde de carbone entre principalement par les stomates des feuilles.
 
-        if (has(s, "reproduction|reproducteur|gamete|gametes|fecondation")) {
-            return "Reproduction et transmission génétique\\n" +
-                "La reproduction sexuée implique généralement la formation de gamètes haploïdes par méiose puis leur fusion lors de la fécondation, qui rétablit le nombre diploïde de chromosomes.\\n" +
-                "La reproduction asexuée se fait sans fusion de gamètes et produit souvent des descendants génétiquement très proches du parent, sauf mutations."
-        }
-
-        if (has(s, "xyleme|phloeme|sève|seve|racine|tige|feuille|transpiration vegetale")) {
-            return "Transport chez les plantes\\n" +
-                "Le xylème transporte principalement l'eau et les sels minéraux des racines vers les parties aériennes. Le phloème distribue les substances organiques produites ou mobilisées par la plante vers les organes qui en ont besoin.\\n" +
-                "Les racines absorbent l'eau et les ions minéraux ; les feuilles sont des lieux majeurs de photosynthèse et d'échanges gazeux."
-        }
-
-        if (has(s, "glucide|glucides|lipide|lipides|proteine|proteines|vitamine|vitamines|sels mineraux")) {
-            return "Grandes familles de nutriments\\n" +
-                "Glucides : source d'énergie et parfois réserve ou structure. Lipides : réserve énergétique, membranes et signalisation. Protéines : enzymes, structures, transport et défense.\\n" +
-                "Vitamines et sels minéraux : substances nécessaires en petites quantités à de nombreuses fonctions. L'eau est indispensable aux réactions et aux échanges de l'organisme."
-        }
-
-        if (has(s, "mitose|meiose")) {
-            return "Mitose et méiose\n" +
-                "Mitose : une division cellulaire qui produit généralement deux cellules filles génétiquement très proches de la cellule mère, avec le même nombre de chromosomes. Elle intervient dans la croissance et le renouvellement des tissus.\n" +
-                "Méiose : deux divisions successives qui produisent généralement quatre cellules haploïdes à partir d'une cellule diploïde. Elle réduit de moitié le nombre de chromosomes et contribue à la diversité génétique."
-        }
-
-        if (has(s, "photosynthese")) {
-            return "Photosynthèse\n" +
-                "Définition : processus par lequel les organismes photosynthétiques convertissent l'énergie lumineuse en énergie chimique.\n" +
-                "Bilan simplifié : 6 CO₂ + 6 H₂O + lumière → C₆H₁₂O₆ + 6 O₂.\n" +
-                "Elle se déroule dans les chloroplastes chez les plantes et les algues. La chlorophylle absorbe une partie de l'énergie lumineuse."
+Importance :
+• Produit de la matière organique.
+• Libère du dioxygène.
+• Constitue la base de nombreuses chaînes alimentaires.""".trim())
         }
 
         if (has(s, "respiration cellulaire")) {
-            return "Respiration cellulaire\n" +
-                "Processus qui libère l'énergie chimique des nutriments et permet notamment de produire de l'ATP.\n" +
-                "Bilan simplifié aérobie : C₆H₁₂O₆ + 6 O₂ → 6 CO₂ + 6 H₂O + énergie (ATP et chaleur).\n" +
-                "Chez les cellules eucaryotes, les principales étapes de la respiration aérobie se déroulent en partie dans les mitochondries."
+            return section("Respiration cellulaire", """
+La respiration cellulaire est un ensemble de réactions qui permet aux cellules de récupérer de l'énergie à partir de molécules organiques, notamment le glucose.
+
+Bilan simplifié en présence de dioxygène :
+Glucose + dioxygène → dioxyde de carbone + eau + énergie utilisable sous forme d'ATP.
+
+Chez les cellules eucaryotes, plusieurs étapes ont lieu dans les mitochondries. L'ATP fournit de l'énergie utilisable pour les activités cellulaires.
+
+La respiration cellulaire n'est pas la même chose que la respiration pulmonaire : la première se déroule dans les cellules, la seconde assure les échanges gazeux avec le milieu.""".trim())
         }
 
-        if (has(s, "systeme nerveux|cerveau|neurone")) {
-            return "Système nerveux\n" +
-                "Il reçoit des informations, les traite et coordonne les réponses de l'organisme.\n" +
-                "Système nerveux central : encéphale et moelle épinière.\n" +
-                "Système nerveux périphérique : nerfs et ganglions qui relient le système central au reste du corps.\n" +
-                "Le neurone est une cellule spécialisée dans la transmission de messages nerveux."
+        if (has(s, "enzyme|enzymes")) {
+            return section("Les enzymes", """
+Une enzyme est un catalyseur biologique qui accélère une réaction chimique sans être consommé par cette réaction.
+
+Notions essentielles :
+• Substrat : molécule sur laquelle agit l'enzyme.
+• Site actif : région où le substrat se fixe et où la réaction est facilitée.
+• Spécificité : une enzyme agit sur un substrat ou un type de réaction particulier.
+• Activité enzymatique : dépend notamment de la température, du pH et des concentrations en enzyme et en substrat.
+
+Une température ou un pH trop éloigné des conditions adaptées peut modifier la structure de l'enzyme et réduire son activité.""".trim())
         }
 
-        if (has(s, "coeur|sang|circulation|cardiovasculaire")) {
-            return "Système cardiovasculaire\n" +
-                "Le cœur est une pompe musculaire qui propulse le sang. Les artères conduisent le sang en partant du cœur, les veines le ramènent vers le cœur et les capillaires permettent les échanges avec les tissus.\n" +
-                "La circulation pulmonaire relie le cœur aux poumons ; la circulation systémique relie le cœur aux autres organes."
+        if (has(s, "coeur|sang|circulation|cardiovasculaire|vaisseau|artere|veine|capillaire")) {
+            return section("Système cardiovasculaire", """
+Le système cardiovasculaire transporte le sang et permet les échanges entre les organes.
+
+• Cœur : pompe musculaire qui propulse le sang.
+• Artères : conduisent le sang en partant du cœur.
+• Veines : ramènent le sang vers le cœur.
+• Capillaires : très petits vaisseaux où se font de nombreux échanges avec les tissus.
+• Sang : transporte notamment les gaz respiratoires, les nutriments, les déchets et des cellules de défense.
+
+Deux circuits :
+• Circulation pulmonaire : cœur → poumons → cœur.
+• Circulation systémique : cœur → organes → cœur.""".trim())
         }
 
-        if (has(s, "poumon|respiratoire|respiration")) {
-            return "Appareil respiratoire\n" +
-                "Il assure les échanges gazeux entre l'air et le sang. L'air circule notamment par les voies respiratoires jusqu'aux alvéoles pulmonaires.\n" +
-                "Au niveau des alvéoles, l'oxygène diffuse vers le sang et le dioxyde de carbone diffuse du sang vers l'air alvéolaire."
+        if (has(s, "poumon|respiratoire|alvéole|alveole|echange gazeux")) {
+            return section("Appareil respiratoire", """
+Fonction principale : apporter du dioxygène au sang et éliminer le dioxyde de carbone.
+
+Trajet de l'air : nez ou bouche → pharynx → larynx → trachée → bronches → bronchioles → alvéoles pulmonaires.
+
+Au niveau des alvéoles :
+• Le dioxygène diffuse de l'air alvéolaire vers le sang.
+• Le dioxyde de carbone diffuse du sang vers l'air alvéolaire.
+
+Le diaphragme et les muscles intercostaux participent aux mouvements respiratoires.""".trim())
         }
 
-        if (has(s, "digestion|digestif|nutrition")) {
-            return "Appareil digestif\n" +
-                "Il transforme les aliments en molécules absorbables. La digestion commence dans la bouche, se poursuit dans l'estomac et surtout dans l'intestin grêle.\n" +
-                "Les nutriments traversent la paroi intestinale et rejoignent la circulation. Le gros intestin participe notamment à l'absorption de l'eau."
+        if (has(s, "digestion|digestif|intestin|estomac|nutriment|nutrition")) {
+            return section("Appareil digestif et nutrition", """
+La digestion transforme les aliments en molécules suffisamment petites pour être absorbées.
+
+Étapes principales :
+• Bouche : mastication et début de la digestion de certains glucides.
+• Œsophage : conduit les aliments vers l'estomac.
+• Estomac : brassage et digestion chimique, notamment des protéines.
+• Intestin grêle : achève une grande partie de la digestion et absorbe la majorité des nutriments.
+• Gros intestin : absorbe notamment de l'eau et participe à la formation des selles.
+
+Les nutriments passent à travers la paroi intestinale et rejoignent le sang ou la lymphe.""".trim())
         }
 
-        if (has(s, "immunitaire|immunite|defense|anticorps")) {
-            return "Système immunitaire\n" +
-                "Il protège l'organisme contre les agents pathogènes.\n" +
-                "Immunité innée : réponse rapide et non spécifique, comprenant notamment les barrières et certaines cellules de défense.\n" +
-                "Immunité adaptative : réponse spécifique faisant intervenir les lymphocytes B et T ; elle peut laisser une mémoire immunitaire."
+        if (has(s, "immunitaire|immunite|defense|anticorps|lymphocyte|pathogene")) {
+            return section("Système immunitaire", """
+Le système immunitaire protège l'organisme contre les agents pathogènes et contribue à éliminer certaines cellules anormales.
+
+Immunité innée :
+• Réponse rapide et non spécifique.
+• Comprend les barrières physiques et chimiques, l'inflammation et certaines cellules de défense.
+
+Immunité adaptative :
+• Réponse ciblée contre un antigène.
+• Les lymphocytes B peuvent produire des anticorps.
+• Les lymphocytes T participent à la coordination de la réponse ou à la destruction de cellules infectées.
+• Une mémoire immunitaire peut rendre une réponse ultérieure plus rapide.""".trim())
         }
 
-        if (has(s, "ecosysteme|ecologie|chaine alimentaire|reseau trophique")) {
-            return "Écosystème\n" +
-                "Un écosystème comprend un milieu physique (biotope) et les êtres vivants qui y interagissent (biocénose).\n" +
-                "Dans une chaîne alimentaire, la matière et l'énergie passent entre producteurs, consommateurs et décomposeurs. L'énergie disponible diminue généralement à chaque transfert trophique."
+        if (has(s, "systeme nerveux|cerveau|neurone|moelle epiniere|nerf|nerfs")) {
+            return section("Système nerveux", """
+Le système nerveux reçoit des informations, les traite et coordonne les réponses de l'organisme.
+
+Système nerveux central :
+• Encéphale : comprend notamment le cerveau, le cervelet et le tronc cérébral.
+• Moelle épinière : transmet des messages et intervient dans certains réflexes.
+
+Système nerveux périphérique :
+• Nerfs et ganglions qui relient le système central aux organes.
+
+Le neurone est une cellule spécialisée dans la réception et la transmission de messages nerveux.""".trim())
         }
 
-        if (has(s, "classification|classer|espece|especes|regne")) {
-            return "Classification du vivant\n" +
-                "La classification scientifique regroupe les organismes selon leurs caractères et leurs liens de parenté évolutive. Les niveaux classiques sont : domaine, règne, embranchement, classe, ordre, famille, genre et espèce.\n" +
-                "Le nom scientifique d'une espèce est binomial : genre (majuscule) + épithète spécifique (minuscule)."
+        if (has(s, "hormone|hormones|endocrinien|glande|glandes|insuline|glucagon|thyroide")) {
+            return section("Système endocrinien", """
+Le système endocrinien regroupe des glandes et des cellules qui libèrent des hormones. Les hormones circulent notamment dans le sang et agissent sur des cellules cibles qui possèdent les récepteurs adaptés.
+
+Exemples :
+• Pancréas : insuline et glucagon participent à la régulation de la glycémie.
+• Thyroïde : produit des hormones qui influencent le métabolisme.
+• Hypophyse : sécrète plusieurs hormones qui régulent d'autres fonctions endocrines.
+
+Le système endocrinien communique par des messages chimiques, tandis que le système nerveux utilise principalement des messages nerveux.""".trim())
         }
 
-        if (has(s, "evolution|selection naturelle")) {
-            return "Évolution biologique\n" +
-                "L'évolution correspond aux changements des caractéristiques héréditaires des populations au fil des générations.\n" +
-                "La sélection naturelle, les mutations, la dérive génétique et les migrations peuvent modifier la fréquence des allèles dans une population."
+        if (has(s, "rein|reins|urinaire|urine|nephron|nephron")) {
+            return section("Appareil urinaire", """
+Les reins filtrent le sang et participent à l'équilibre de l'eau, des ions et du pH. Ils contribuent aussi à éliminer certains déchets dans l'urine.
+
+Trajet de l'urine :
+reins → uretères → vessie → urètre.
+
+Le néphron est l'unité fonctionnelle du rein. Il intervient dans la filtration, la réabsorption et la sécrétion de substances.""".trim())
         }
 
-        if (has(s, "organe|organes|anatomie|appareil|systeme")) {
-            return "En anatomie, un organe est une structure constituée de plusieurs tissus qui coopèrent pour assurer une ou plusieurs fonctions. Plusieurs organes coordonnés forment un appareil ou un système. Exemples : le cœur appartient au système cardiovasculaire ; les poumons à l'appareil respiratoire."
+        if (has(s, "os|osseux|squelette|muscle|musculaire|articulation|tendon")) {
+            return section("Système locomoteur", """
+Le système locomoteur permet le soutien, la posture et les mouvements.
+
+• Squelette : soutient le corps, protège certains organes et sert de support aux muscles.
+• Articulations : relient les os et permettent différents mouvements.
+• Muscles squelettiques : se contractent et tirent sur les os.
+• Tendons : relient les muscles aux os.
+• Ligaments : relient généralement des os entre eux et stabilisent les articulations.""".trim())
         }
 
-        if (has(s, "biologie|biologique|vivant|organisme|organismes|tissu|tissus")) {
-            return "La biologie est la science qui étudie les êtres vivants et leurs interactions. Elle comprend notamment la biologie cellulaire, la génétique, l'anatomie, la physiologie, l'écologie et l'évolution.\n" +
-                "Organisation générale : molécules → organites → cellules → tissus → organes → appareils/systèmes → organisme."
+        if (has(s, "reproduction|reproducteur|gamete|gametes|fecondation|ovule|spermatozoide|pollinisation")) {
+            return section("Reproduction", """
+Reproduction sexuée :
+• Elle implique généralement la formation de gamètes haploïdes.
+• La fécondation correspond à la fusion de deux gamètes.
+• Elle rétablit le nombre diploïde de chromosomes et combine des informations génétiques parentales.
+
+Reproduction asexuée :
+• Elle ne nécessite pas de fusion de gamètes.
+• Elle peut se faire par division, bourgeonnement, fragmentation ou multiplication végétative.
+• Les descendants sont souvent génétiquement proches du parent, sauf mutations.
+
+Chez les plantes à fleurs, la pollinisation est le transfert du pollen vers le stigmate ; elle précède la fécondation.""".trim())
         }
 
-        return "J'ai reconnu une question de biologie, mais il me manque le sujet précis. Indiquez si vous voulez étudier la cellule, la génétique, l'anatomie, la physiologie, l'écologie ou l'évolution."
+        if (has(s, "racine|tige|feuille|fleur|graine|plante|vegetal|xyleme|phloeme|seve")) {
+            return section("Organisation et nutrition des plantes", """
+• Racines : ancrent la plante et absorbent l'eau et les ions minéraux.
+• Tige : soutient les organes aériens et participe au transport.
+• Feuilles : principaux lieux de photosynthèse et d'échanges gazeux chez de nombreuses plantes.
+• Fleurs : organes de reproduction chez les plantes à fleurs.
+• Graines : contiennent un embryon et des réserves.
+
+Transport :
+• Xylème : transporte principalement l'eau et les sels minéraux des racines vers les parties aériennes.
+• Phloème : distribue les substances organiques vers les organes qui en ont besoin.""".trim())
+        }
+
+        if (has(s, "glucide|glucides|lipide|lipides|proteine|proteines|vitamine|vitamines|sels mineraux|nutriment")) {
+            return section("Les grandes familles de nutriments", """
+• Glucides : source d'énergie ; certains servent aussi de réserve ou de structure.
+• Lipides : réserve énergétique, constituants des membranes et molécules de signalisation.
+• Protéines : rôles structuraux, enzymatiques, de transport et de défense.
+• Vitamines : molécules nécessaires en petites quantités à de nombreuses fonctions.
+• Sels minéraux : participent notamment à la structure, à l'équilibre hydrique et aux réactions biologiques.
+• Eau : milieu des réactions et des échanges de l'organisme.
+
+Une alimentation équilibrée apporte différents nutriments en quantités adaptées aux besoins.""".trim())
+        }
+
+        if (has(s, "ecosysteme|ecologie|chaine alimentaire|reseau trophique|biotope|biocenose|biodiversite")) {
+            return section("Écologie et écosystèmes", """
+Un écosystème comprend :
+• Biotope : milieu physique et conditions de vie.
+• Biocénose : ensemble des êtres vivants qui occupent ce milieu.
+• Interactions : relations entre organismes et avec leur environnement.
+
+Dans une chaîne alimentaire :
+• Producteurs : fabriquent leur matière organique, souvent par photosynthèse.
+• Consommateurs : se nourrissent d'autres organismes.
+• Décomposeurs : transforment la matière organique morte et contribuent au recyclage des éléments.
+
+La biodiversité désigne la diversité du vivant à plusieurs niveaux : diversité des écosystèmes, des espèces et diversité génétique.""".trim())
+        }
+
+        if (has(s, "evolution|selection naturelle|adaptation|fossile|fossiles")) {
+            return section("Évolution biologique", """
+L'évolution biologique correspond aux changements des caractéristiques héréditaires des populations au fil des générations.
+
+Mécanismes importants :
+• Mutations : créent de nouvelles variantes génétiques.
+• Sélection naturelle : certaines variantes deviennent plus fréquentes lorsqu'elles favorisent le succès reproducteur dans un environnement donné.
+• Dérive génétique : changements aléatoires des fréquences alléliques.
+• Flux génétique : échanges d'allèles entre populations.
+
+Les fossiles, les comparaisons anatomiques et les données moléculaires apportent des indices sur l'histoire évolutive du vivant.""".trim())
+        }
+
+        if (has(s, "classification|classer|espece|especes|regne|taxonomie")) {
+            return section("Classification du vivant", """
+La classification scientifique regroupe les organismes en fonction de leurs caractères et de leurs liens de parenté évolutive.
+
+Niveaux classiques, du plus large au plus précis :
+domaine → règne → embranchement → classe → ordre → famille → genre → espèce.
+
+Le nom scientifique d'une espèce est binomial : nom du genre avec une majuscule, suivi de l'épithète spécifique en minuscule.""".trim())
+        }
+
+        if (has(s, "virus|virale|microbe|microorganisme|microorganismes|champignon|champignons")) {
+            return section("Microorganismes, virus et champignons", """
+Bactéries :
+• Organismes unicellulaires procaryotes.
+• Certaines sont utiles, d'autres peuvent provoquer des maladies.
+
+Champignons :
+• Organismes eucaryotes.
+• Peuvent être unicellulaires, comme les levures, ou pluricellulaires, comme les moisissures et les champignons visibles.
+
+Virus :
+• Agents infectieux constitués d'un matériel génétique entouré d'une capside, parfois d'une enveloppe.
+• Ne possèdent pas de métabolisme autonome complet et se multiplient en utilisant une cellule hôte.
+• Les antibiotiques n'agissent pas contre les virus.""".trim())
+        }
+
+        if (has(s, "organe|organes|anatomie|appareil|systeme|tissu|tissus")) {
+            return section("Organisation du corps vivant", """
+Niveaux d'organisation :
+molécules → organites → cellules → tissus → organes → appareils ou systèmes → organisme.
+
+Un tissu est un ensemble organisé de cellules qui contribuent à une fonction.
+Un organe est une structure formée de plusieurs tissus qui coopèrent.
+Un appareil ou système regroupe des organes qui participent à une grande fonction de l'organisme.""".trim())
+        }
+
+        if (has(s, "biologie|biologique|vivant|etre vivant|organisme|organismes")) {
+            return section("La biologie", """
+La biologie est la science qui étudie les êtres vivants, leur organisation, leur fonctionnement, leur reproduction, leur évolution et leurs relations avec l'environnement.
+
+Principales branches :
+• Biologie cellulaire : étude des cellules.
+• Génétique : étude de l'hérédité et de la variation.
+• Anatomie : étude des structures du corps.
+• Physiologie : étude du fonctionnement des organes et organismes.
+• Écologie : étude des relations entre les êtres vivants et leur milieu.
+• Microbiologie : étude des microorganismes.
+• Botanique : étude des végétaux.
+• Zoologie : étude des animaux.
+
+Organisation générale : cellule → tissu → organe → appareil/système → organisme.""".trim())
+        }
+
+        return "J'ai reconnu une question de biologie. Pour donner une réponse précise, indique le thème : cellule, génétique, reproduction, anatomie, physiologie, nutrition, microbiologie, botanique, écologie ou évolution. Tu peux aussi écrire « définis… », « explique… », « compare… » ou « quel est le rôle de… »."
     }
 }
