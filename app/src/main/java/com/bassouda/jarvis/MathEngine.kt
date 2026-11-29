@@ -355,10 +355,10 @@ object MathEngine {
         }
         if (checks.any { !it }) return null
         return buildString {
-            append("Recherche numérique approchée. Chaque valeur a été vérifiée dans l'équation d'origine.\\n")
+            append("Recherche numérique approchée. Chaque valeur a été vérifiée dans l'équation d'origine.\n")
             append("Solutions réelles approchées : ")
             append(roots.joinToString(" ; ") { "x ≈ " + fmt(it) })
-            append("\\nVérification : ")
+            append("\nVérification : ")
             append(roots.joinToString(" ; ") { "f(" + fmt(it) + ") ≈ " + fmt(f(it)) })
         }
     }
