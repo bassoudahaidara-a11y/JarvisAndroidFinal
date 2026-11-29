@@ -61,7 +61,17 @@ object PhysicsEngine {
 
     private fun answer(name: String, formula: String, calc: String, result: Double, unit: String): String {
         if (!result.isFinite()) return "Calcul impossible : le résultat n'est pas défini avec ces valeurs."
-        return "$name\\nFormule : $formula\\nApplication : $calc\\nRésultat : ${MathEngine.fmt(result)} $unit"
+        // Le moteur mathématique refait indépendamment l'opération numérique.
+        val expression = calc.substringAfter("=", "").replace("|", "").trim()
+        val checked = MathEngine.evaluateExpression(expression)
+        if (checked != null) {
+            val tolerance = 1.0e-9 * maxOf(1.0, abs(result), abs(checked))
+            if (abs(checked - result) > tolerance) {
+                return "Vérification refusée : les deux moteurs donnent des résultats différents. Je préfère ne pas annoncer de valeur incertaine."
+            }
+            return "$name\\nFormule : $formula\\nApplication : $calc\\nContrôle mathématique : confirmé\\nRésultat : ${MathEngine.fmt(checked)} $unit"
+        }
+        return "$name\\nFormule : $formula\\nApplication : $calc\\nContrôle mathématique : indisponible pour cette écriture\\nRésultat : ${MathEngine.fmt(result)} $unit"
     }
 
     private fun has(s: String, words: String) = Regex("\\b(?:$words)\\b").containsMatchIn(s)
