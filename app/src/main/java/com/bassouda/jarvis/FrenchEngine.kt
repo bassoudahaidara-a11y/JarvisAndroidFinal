@@ -236,10 +236,15 @@ object FrenchEngine {
             if (keyFound || variants.any { n.contains(it) }) found += key
         }
         found += FrenchVocabulary.concepts(n)
+        found += FrenchAdvancedTools.concepts(n)
         val relations = relationPhrases.filterValues { phrases -> phrases.any { containsPhrase(n, it) } }.keys
         val markers = exercisePhrases.filterValues { phrases -> phrases.any { containsPhrase(n, it) } }.keys
         return LanguageUnderstanding(n, tokens, instruction, questionType, found, relations, markers)
     }
+
+    /** Extraction structurée des données, consignes et inconnues d'un énoncé. */
+    fun analyzeExercise(raw: String): FrenchAdvancedTools.ExerciseFrame =
+        FrenchAdvancedTools.analyzeExercise(raw)
 
     fun canonicalWord(raw: String): String? {
         val w = norm(raw)
@@ -398,6 +403,7 @@ object FrenchEngine {
     private fun vocabularyAnswer(raw: String): String? {
         val n = norm(raw)
         if (!Regex("\\b(que signifie|signification de|definition de|definis|definir|c'est quoi|qu'est ce que|explique|explique moi)\\b").containsMatchIn(n)) return null
+        FrenchAdvancedTools.explain(raw)?.let { return it }
         FrenchVocabulary.explain(raw)?.let { return it }
         val m = Regex("(?:que signifie|signification de|definition de|definis|definir|c'est quoi|qu'est ce que)\\s+(?:le mot\\s+|l'expression\\s+)?([a-z][a-z -]{1,35})").find(n)
             ?: return null
@@ -447,6 +453,7 @@ object FrenchEngine {
     fun solve(raw: String): String? {
         val n = norm(raw)
         if (n.isBlank()) return null
+        FrenchAdvancedTools.solve(raw)?.let { return it }
         conjugate(raw)?.let { return it }
         grammar(raw)?.let { return it }
         writingHelp(raw)?.let { return it }
