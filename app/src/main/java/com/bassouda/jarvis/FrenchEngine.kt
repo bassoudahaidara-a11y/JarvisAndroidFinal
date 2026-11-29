@@ -324,6 +324,8 @@ object FrenchEngine {
 
     private fun vocabularyAnswer(raw: String): String? {
         val n = norm(raw)
+        if (!Regex("\\b(que signifie|signification de|definition de|definis|definir|c'est quoi|qu'est ce que|explique|explique moi)\\b").containsMatchIn(n)) return null
+        FrenchVocabulary.explain(raw)?.let { return it }
         val m = Regex("(?:que signifie|signification de|definition de|definis|definir|c'est quoi|qu'est ce que)\\s+(?:le mot\\s+|l'expression\\s+)?([a-z][a-z -]{1,35})").find(n)
             ?: return null
         val term = m.groupValues[1].trim().trimEnd('?', '.', '!')
