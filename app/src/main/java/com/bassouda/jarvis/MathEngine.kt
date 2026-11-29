@@ -51,6 +51,15 @@ object MathEngine {
                 c.isDigit() || (c == '.' && i + 1 < s.length && s[i + 1].isDigit()) -> {
                     var j = i
                     while (j < s.length && (s[j].isDigit() || s[j] == '.')) j++
+                    // Accepte aussi la notation scientifique, par exemple 6.67e-11.
+                    if (j < s.length && (s[j] == 'e' || s[j] == 'E')) {
+                        val exponentStart = j
+                        j++
+                        if (j < s.length && (s[j] == '+' || s[j] == '-')) j++
+                        val digitsStart = j
+                        while (j < s.length && s[j].isDigit()) j++
+                        if (digitsStart == j) j = exponentStart
+                    }
                     val txt = s.substring(i, j)
                     out.add(T.Num(txt.toDoubleOrNull() ?: return null, txt)); i = j
                 }
@@ -448,4 +457,19 @@ object MathEngine {
             else pretty(toks) + " = " + fmt(v)
         } catch (e: Exception) { null }
     }
+    /**
+     * Évalue une expression numérique seule. PhysicsEngine utilise cette
+     * fonction pour faire contrôler ses opérations par le moteur de maths.
+     */
+    fun evaluateExpression(raw: String): Double? {
+        return try {
+            val tokens = tokenize(norm(raw)) ?: return null
+            if (tokens.isEmpty() || tokens.any { it is T.Eq }) return null
+            val result = eval(tokens)
+            if (result.isFinite()) result else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
 }
