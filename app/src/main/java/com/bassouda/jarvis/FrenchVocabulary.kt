@@ -184,6 +184,28 @@ object FrenchVocabulary {
         Entry("décomposeur", "Un décomposeur transforme la matière organique morte et contribue au recyclage des éléments dans l'écosystème.", listOf("organisme décomposeur", "recycleur de matière"), "biologie"),
         Entry("homéostasie", "L'homéostasie est la capacité d'un organisme à maintenir relativement stables certaines caractéristiques de son milieu intérieur.", listOf("équilibre du milieu intérieur", "régulation interne"), "biologie")
 
+,
+        Entry("dissertation", "Une dissertation est un texte argumentatif organisé qui répond à une problématique au moyen d'un raisonnement structuré.", listOf("devoir argumentatif", "composition"), "expression écrite"),
+        Entry("problématique", "La problématique est la question centrale à laquelle le devoir ou le texte doit répondre.", listOf("question centrale", "problème directeur"), "expression écrite"),
+        Entry("thèse", "La thèse est l'idée ou la position principale défendue par un auteur ou dans un raisonnement.", listOf("opinion défendue", "position principale"), "expression écrite"),
+        Entry("antithèse", "L'antithèse présente une idée opposée à une thèse dans une argumentation.", listOf("position contraire", "idée opposée"), "expression écrite"),
+        Entry("synthèse", "La synthèse rassemble les idées essentielles et peut dépasser leur simple opposition.", listOf("mise en relation des idées", "bilan organisé"), "expression écrite"),
+        Entry("argument", "Un argument est une raison organisée pour soutenir ou défendre une idée.", listOf("raison avancée", "preuve argumentative"), "expression écrite"),
+        Entry("exemple argumentatif", "Un exemple argumentatif est un cas concret qui sert à illustrer ou à appuyer un argument.", listOf("illustration d'un argument", "cas concret"), "expression écrite"),
+        Entry("introduction", "L'introduction présente le sujet, précise la question centrale et annonce l'organisation du développement.", listOf("entrée en matière", "présentation du sujet"), "expression écrite"),
+        Entry("développement", "Le développement expose les arguments et leurs explications dans un ordre logique, avec des exemples et des transitions.", listOf("partie argumentative", "corps du devoir"), "expression écrite"),
+        Entry("conclusion", "La conclusion récapitule le raisonnement et apporte une réponse claire à la problématique.", listOf("bilan final", "réponse à la problématique"), "expression écrite"),
+        Entry("transition", "Une transition relie deux parties ou deux idées en montrant le rapport logique entre elles.", listOf("liaison entre parties", "phrase de transition"), "expression écrite"),
+        Entry("paragraphe", "Un paragraphe développe une idée principale à l'aide d'explications, de précisions et parfois d'exemples.", listOf("unité de texte", "bloc d'idées"), "expression écrite"),
+        Entry("champ lexical", "Un champ lexical regroupe des mots qui se rapportent à un même thème ou à une même idée.", listOf("ensemble de mots d'un thème", "vocabulaire thématique"), "expression écrite"),
+        Entry("métaphore", "Une métaphore rapproche deux réalités sans outil de comparaison explicite.", listOf("image sans comme", "comparaison implicite"), "expression écrite"),
+        Entry("comparaison littéraire", "Une comparaison rapproche deux éléments à l'aide d'un outil de comparaison comme « comme » ou « semblable à ».", listOf("figure de comparaison", "rapprochement avec outil"), "expression écrite"),
+        Entry("personnification", "La personnification attribue des caractéristiques humaines à un animal, un objet ou une idée.", listOf("objet rendu humain", "figure d'humanisation"), "expression écrite"),
+        Entry("hyperbole", "L'hyperbole est une figure de style qui exagère volontairement une idée ou une réalité.", listOf("exagération expressive"), "expression écrite"),
+        Entry("narrateur", "Le narrateur est la voix qui raconte les événements dans un récit ; il ne se confond pas nécessairement avec l'auteur.", listOf("voix du récit", "instance narrative"), "expression écrite"),
+        Entry("discours direct", "Le discours direct rapporte les paroles telles qu'elles sont présentées, souvent avec des guillemets ou des tirets.", listOf("paroles rapportées directement"), "expression écrite"),
+        Entry("discours indirect", "Le discours indirect intègre les paroles dans la phrase du narrateur en adaptant notamment les pronoms et les temps.", listOf("paroles rapportées indirectement"), "expression écrite")
+
     )
 
     private val orderedEntries = entries.sortedByDescending { it.word.length }
