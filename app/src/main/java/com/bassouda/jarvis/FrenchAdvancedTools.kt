@@ -79,8 +79,8 @@ object FrenchAdvancedTools {
         val unknowns = unknownPatterns.flatMap { pattern ->
             pattern.findAll(n).map { match -> match.groupValues.drop(1).joinToString(" en fonction de ").trim() }.toList()
         }.distinct()
-        val quantities = quantityPattern.findAll(n).map { it.value.trim() }.filter(String::isNotBlank).distinct()
-        val units = unitPattern.findAll(n).map { it.value }.distinct()
+        val quantities = quantityPattern.findAll(n).map { it.value.trim() }.filter(String::isNotBlank).distinct().toList()
+        val units = unitPattern.findAll(n).map { it.value }.distinct().toList()
         val clauses = raw.split(Regex("[.!?;]+|\\b(?:puis|ensuite|alors que|tandis que)\\b", RegexOption.IGNORE_CASE))
             .map { it.trim() }.filter { it.length > 2 }
         return ExerciseFrame(instructions, givens, unknowns, quantities, units, clauses, raw.contains("?"))
