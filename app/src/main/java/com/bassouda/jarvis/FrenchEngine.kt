@@ -196,6 +196,7 @@ object FrenchEngine {
             val keyFound = Regex("\\b" + Regex.escape(key) + "\\b").containsMatchIn(n)
             if (keyFound || variants.any { n.contains(it) }) found += key
         }
+        found += FrenchVocabulary.concepts(n)
         return LanguageUnderstanding(n, tokens, instruction, questionType, found)
     }
 
@@ -337,9 +338,10 @@ object FrenchEngine {
         val m = Regex("(?:type|nature|forme)\\s+de\\s+phrase\\s*:?\\s*(.+)").find(n) ?: return null
         val p = m.groupValues[1].trim()
         if (p.isBlank()) return null
+        val sample = raw.substringAfter(':', raw).trim()
         val kind = when {
-            p.endsWith("?") || Regex("^(est ce que|qui|que|quoi|quand|comment|pourquoi|ou|combien)\\b").containsMatchIn(p) -> "interrogative"
-            p.endsWith("!") -> "exclamative"
+            sample.endsWith("?") || Regex("^(est ce que|qui|que|quoi|quand|comment|pourquoi|ou|combien)\\b").containsMatchIn(p) -> "interrogative"
+            sample.endsWith("!") -> "exclamative"
             Regex("^(va|viens|prends|fais|sois|ayez|faites|donne|regarde|ecoute)\\b").containsMatchIn(p) -> "impérative probable"
             else -> "déclarative probable"
         }
