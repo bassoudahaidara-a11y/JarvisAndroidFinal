@@ -200,7 +200,8 @@ object LocalBrain {
         }
         countdown(s)?.let { return it }
 
-        // --- Calculs, équations, conversions ---
+        // --- Physique, mathématiques et conversions ---
+        PhysicsEngine.solve(s0)?.let { return it }
         MathEngine.solve(s0)?.let { return it }
         convert(s)?.let { return it }
 
