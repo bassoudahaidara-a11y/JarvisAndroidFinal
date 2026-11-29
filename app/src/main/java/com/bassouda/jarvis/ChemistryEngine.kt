@@ -123,7 +123,7 @@ object ChemistryEngine {
 
     /** Déduit une formule empirique à partir de masses ou de pourcentages élémentaires fournis. */
     private fun empiricalFormula(raw: String): String? {
-        val entries = Regex("([A-Z][a-z]?)\\\\s*(?:=|:)?\\\\s*(\\\\d+(?:[.,]\\\\d+)?)\\\\s*(%|g|grammes?)?")
+        val entries = Regex("([A-Z][a-z]?)\\s*(?:=|:)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(%|g|grammes?)?")
             .findAll(raw).mapNotNull { match ->
                 val element = match.groupValues[1]
                 val quantity = match.groupValues[2].replace(',', '.').toDoubleOrNull()
