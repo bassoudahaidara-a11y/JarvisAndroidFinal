@@ -428,7 +428,7 @@ object FrenchEngine {
         val asksHow = Regex("\\b(comment|comment faire|comment rediger|methode|structure|plan)\\b").containsMatchIn(n)
         return when {
             asksHow && Regex("\\b(dissertation|composition)\\b").containsMatchIn(n) ->
-                "Pour construire une dissertation :\\n1. Introduction : présenter le sujet, expliquer les termes importants, poser la problématique et annoncer le plan.\\n2. Développement : organiser les idées en parties ; chaque paragraphe contient une idée, une explication, un argument et un exemple précis.\\n3. Transitions : montrer le lien logique entre les parties.\\n4. Conclusion : résumer le raisonnement et répondre clairement à la problématique."
+                "Pour construire une dissertation :\n1. Introduction : présenter le sujet, expliquer les termes importants, poser la problématique et annoncer le plan.\n2. Développement : organiser les idées en parties ; chaque paragraphe contient une idée, une explication, un argument et un exemple précis.\n3. Transitions : montrer le lien logique entre les parties.\n4. Conclusion : résumer le raisonnement et répondre clairement à la problématique."
             asksHow && Regex("\\b(introduction)\\b").containsMatchIn(n) ->
                 "Une introduction peut suivre quatre mouvements : présenter le thème, amener le sujet, formuler la problématique, puis annoncer les grandes parties du devoir. Elle doit conduire naturellement à la question centrale."
             asksHow && Regex("\\b(paragraphe|argument)\\b").containsMatchIn(n) ->
