@@ -27,8 +27,8 @@ object FrenchCommandLanguage {
     private val verbForms = mapOf(
         "allumer" to "allume", "allumes" to "allume", "allumiez" to "allume",
         "eteindre" to "eteins", "eteignes" to "eteins", "eteignez" to "eteins", "eteint" to "eteins",
-        "activer" to "active", "actives" to "active", "actives" to "active",
-        "desactiver" to "desactive", "desactives" to "desactive", "desactives" to "desactive",
+        "activer" to "active", "actives" to "active",
+        "desactiver" to "desactive", "desactives" to "desactive",
         "augmenter" to "augmente", "augmentes" to "augmente",
         "diminuer" to "diminue", "diminues" to "diminue",
         "baisser" to "baisse", "baisses" to "baisse",
