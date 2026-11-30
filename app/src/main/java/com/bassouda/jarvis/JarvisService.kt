@@ -15,6 +15,8 @@ import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.audiofx.LoudnessEnhancer
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Bundle
@@ -27,6 +29,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -56,6 +59,8 @@ class JarvisService : Service() {
     private var tools: DeviceTools? = null
     private var client: LlmClient? = null
     private var tts: TextToSpeech? = null
+    private var voicePlayer: MediaPlayer? = null
+    private var voiceEnhancer: LoudnessEnhancer? = null
     private var ttsReady = false
     private var ttsUnavailable = false
     private var pendingSpeech: String? = null
@@ -117,9 +122,21 @@ class JarvisService : Service() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(id: String?) { handler.post { speaking = true; stt?.cancel() } }
-                        override fun onDone(id: String?) { handler.post { speaking = false; afterSpeech() } }
+                        override fun onDone(id: String?) {
+                            handler.post {
+                                if (id?.startsWith("bassouda_file_") == true) {
+                                    startAmplifiedPlayback(File(cacheDir, "$id.wav"))
+                                } else {
+                                    speaking = false
+                                    afterSpeech()
+                                }
+                            }
+                        }
                         @Deprecated("API") override fun onError(id: String?) {
                             handler.post {
+                                if (id?.startsWith("bassouda_file_") == true) {
+                                    File(cacheDir, "$id.wav").delete()
+                                }
                                 speaking = false
                                 Bus.post(Ev.Msg("Je n'ai pas réussi à prononcer cette réponse. Vérifiez le moteur de synthèse vocale français dans Android.", false))
                                 afterSpeech()
@@ -170,6 +187,10 @@ class JarvisService : Service() {
         handler.removeCallbacksAndMessages(null)
         try { stt?.destroy() } catch (e: Exception) { }
         try { tts?.shutdown() } catch (e: Exception) { }
+        try { voicePlayer?.release() } catch (_: Exception) { }
+        voicePlayer = null
+        try { voiceEnhancer?.release() } catch (_: Exception) { }
+        voiceEnhancer = null
         overlay?.hide()
         muteBeeps(false)
         wakeLock?.let { if (it.isHeld) it.release() }
@@ -386,12 +407,74 @@ class JarvisService : Service() {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, voiceVolume)
             }
             (getSystemService(Context.AUDIO_SERVICE) as AudioManager).requestAudioFocus(focusReq)
-            val rc = engine.speak(sp, TextToSpeech.QUEUE_FLUSH, speechParams, "bassouda_voice")
+            val utteranceId = "bassouda_file_${System.currentTimeMillis()}"
+            val outputFile = File(cacheDir, "$utteranceId.wav")
+            val rc = engine.synthesizeToFile(sp, speechParams, outputFile, utteranceId)
             if (rc != TextToSpeech.SUCCESS) {
+                outputFile.delete()
                 speaking = false; Bus.speaking = false
                 Bus.post(Ev.Msg("Android a refusé de lancer la synthèse vocale (code $rc). Vérifiez le moteur vocal et son volume.", false))
                 afterSpeech()
             }
+        }
+    }
+
+    /**
+     * Amplifie la voix synthétisée avant lecture sans modifier le volume général.
+     */
+    private fun startAmplifiedPlayback(file: File) {
+        try {
+            voicePlayer?.release()
+            voiceEnhancer?.release()
+            val player = MediaPlayer()
+            voicePlayer = player
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            player.setDataSource(file.absolutePath)
+            player.setOnPreparedListener { readyPlayer ->
+                try {
+                    voiceEnhancer = LoudnessEnhancer(readyPlayer.audioSessionId).apply {
+                        setTargetGain(1200)
+                        enabled = true
+                    }
+                } catch (_: Exception) { }
+                try { readyPlayer.start() } catch (_: Exception) {
+                    speaking = false
+                    afterSpeech()
+                }
+            }
+            player.setOnCompletionListener {
+                try { voiceEnhancer?.release() } catch (_: Exception) { }
+                voiceEnhancer = null
+                try { it.release() } catch (_: Exception) { }
+                voicePlayer = null
+                file.delete()
+                speaking = false
+                afterSpeech()
+            }
+            player.setOnErrorListener { mp, _, _ ->
+                try { voiceEnhancer?.release() } catch (_: Exception) { }
+                voiceEnhancer = null
+                try { mp.release() } catch (_: Exception) { }
+                voicePlayer = null
+                file.delete()
+                speaking = false
+                Bus.post(Ev.Msg("La lecture audio amplifiée a échoué. Vérifiez le moteur vocal Android.", false))
+                afterSpeech()
+                true
+            }
+            player.prepareAsync()
+        } catch (_: Exception) {
+            try { voicePlayer?.release() } catch (_: Exception) { }
+            voicePlayer = null
+            file.delete()
+            speaking = false
+            Bus.post(Ev.Msg("Impossible de préparer la voix amplifiée. Vérifiez le moteur vocal Android.", false))
+            afterSpeech()
         }
     }
 
@@ -404,7 +487,17 @@ class JarvisService : Service() {
         scheduleRestart(300)
     }
 
-    private fun stopSpeaking() { tts?.stop(); speaking = false; afterSpeech() }
+    private fun stopSpeaking() {
+        tts?.stop()
+        try { voicePlayer?.stop() } catch (_: Exception) { }
+        try { voicePlayer?.release() } catch (_: Exception) { }
+        voicePlayer = null
+        try { voiceEnhancer?.release() } catch (_: Exception) { }
+        voiceEnhancer = null
+        cacheDir.listFiles()?.filter { it.name.startsWith("bassouda_file_") && it.extension == "wav" }?.forEach { it.delete() }
+        speaking = false
+        afterSpeech()
+    }
 
     private fun voiceConfirm(msg: String): Boolean {
         val latch = CountDownLatch(1)
