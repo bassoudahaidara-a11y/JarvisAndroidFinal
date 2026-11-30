@@ -426,7 +426,13 @@ class MainActivity : Activity() {
             Bus.standby -> "À L'ÉCOUTE · dites « Bassouda », même application fermée"
             else -> "écoute arrêtée · touchez le cœur de l'orbe"
         }
-        mode.text = l1 + "\n" + l2
+        val micLine = when {
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> "MICRO : autorisation manquante"
+            Bus.micLastAt > 0L && android.os.SystemClock.elapsedRealtime() - Bus.micLastAt < 5000L ->
+                "MICRO : ${Bus.micStatus} · ${"%.1f".format(java.util.Locale.FRANCE, Bus.micRmsDb)} dB"
+            else -> "MICRO : ${Bus.micStatus}"
+        }
+        mode.text = l1 + "\n" + l2 + "\n" + micLine
         mode.setTextColor(if (on || Bus.standby) CYAN else Color.rgb(255, 170, 60))
     }
 
