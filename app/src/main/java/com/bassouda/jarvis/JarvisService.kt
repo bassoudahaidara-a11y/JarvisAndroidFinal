@@ -288,8 +288,12 @@ class JarvisService : Service() {
             if (sp.isBlank()) { afterSpeech(); return@post }
             speaking = true; Bus.speaking = true; Bus.state()
             tts?.setSpeechRate(prefs.getFloat("tts_rate", 1.0f))
+            val voiceVolume = prefs.getFloat("tts_volume", 1.0f).coerceIn(0.0f, 1.0f)
+            val speechParams = Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, voiceVolume)
+            }
             (getSystemService(Context.AUDIO_SERVICE) as AudioManager).requestAudioFocus(focusReq)
-            val rc = tts?.speak(sp, TextToSpeech.QUEUE_FLUSH, null, "j")
+            val rc = tts?.speak(sp, TextToSpeech.QUEUE_FLUSH, speechParams, "j")
             if (rc != TextToSpeech.SUCCESS) { speaking = false; afterSpeech() }
         }
     }
