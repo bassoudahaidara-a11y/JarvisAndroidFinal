@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Jarvis</string>
-    <string name="a11y_desc">Permet à Jarvis de lire l\'écran et de toucher, écrire et naviguer à votre place, uniquement quand vous le lui demandez.</string>
+    <string name="app_name">Bassouda</string>
+    <string name="a11y_desc">Permet à Bassouda de lire l\'écran et de toucher, écrire et naviguer à votre place, uniquement quand vous le lui demandez.</string>
 </resources>
