@@ -356,7 +356,9 @@ class JarvisService : Service() {
             scheduleRestart(if (slow) 4000 else if (e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200 else 350)
         }
         override fun onReadyForSpeech(p: Bundle?) {
-            Bus.micStatus = "Microphone actif"
+            Bus.micRmsDb = -99f
+            Bus.micLastAt = 0L
+            Bus.micStatus = "Microphone actif · en attente de parole"
             Bus.listening = isAwaiting()
             Bus.state()
         }
@@ -368,14 +370,19 @@ class JarvisService : Service() {
         }
         override fun onRmsChanged(v: Float) {
             if (!v.isFinite()) return
-            Bus.micRmsDb = v
-            Bus.micLastAt = android.os.SystemClock.elapsedRealtime()
-            Bus.micStatus = when {
-                v < 1.5f -> "Signal faible"
-                v < 6.0f -> "Signal moyen"
-                else -> "Signal bien capté"
-            }
             val now = android.os.SystemClock.elapsedRealtime()
+            // Lissage léger : évite que l'indicateur saute à chaque mesure.
+            val previous = Bus.micRmsDb
+            val smoothed = if (Bus.micLastAt > 0L && now - Bus.micLastAt < 1500L && previous.isFinite() && previous > -90f)
+                previous * 0.65f + v * 0.35f else v
+            Bus.micRmsDb = smoothed
+            Bus.micLastAt = now
+            Bus.micStatus = when {
+                !speechStarted && smoothed < 3.0f -> "Microphone actif · silence"
+                smoothed < 1.5f -> "Signal faible pendant la parole"
+                smoothed < 6.0f -> "Signal moyen pendant la parole"
+                else -> "Voix bien captée"
+            }
             if (now - lastMicUiUpdate >= 500L) {
                 lastMicUiUpdate = now
                 Bus.state()
