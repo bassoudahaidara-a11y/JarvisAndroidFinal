@@ -6,6 +6,10 @@ on:
       - step-5-french
   workflow_dispatch:
 
+concurrency:
+  group: step-5-french-android-build
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
