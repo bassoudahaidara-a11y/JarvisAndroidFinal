@@ -13,22 +13,22 @@ import kotlin.random.Random
 
 /** Cerveau local : comprend le français courant sans internet ni clé (téléphone, heure, date, calculs, notes, SMS, rappels, conversions…). */
 object LocalBrain {
-    private val wakeRe = Regex("""(?i)(?:\b(?:hey|he|hé|hei|ok|okay|salut|dis|ohé)\s+)?\b(?:dj|j|g|ch)[ae]rv(?:ai|i)[sc]?e?s?\b[\s,.!?:;-]*(.*)""",
+    private val wakeRe = Regex("""(?i)(?:\\b(?:hey|he|hé|hei|ok|okay|salut|dis|ohé)\\s+)?\\bbassouda\\b[\\s,.!?:;-]*(.*)""",
         RegexOption.DOT_MATCHES_ALL)
 
-    /** « Hey Jarvis, quelle heure est-il ? » -> « quelle heure est-il ? » ; null si le mot d'éveil n'est pas là. */
+    /** « Hey Bassouda, quelle heure est-il ? » -> « quelle heure est-il ? » ; null si le mot d'éveil n'est pas là. */
     fun afterWake(text: String): String? = wakeRe.find(text)?.groupValues?.get(1)?.trim()
 
     private fun norm(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
         .replace(Regex("\\p{Mn}+"), "").replace("’", "'").trim()
     fun normalize(s: String) = norm(s)
 
-    private val stopRe = Regex("""^(stop|tais[- ]toi|taisez[- ]vous|silence|chut|ca suffit|arrete|arrete[- ]toi)(?: jarvis)?[ .!]*$""")
-    private val byeRe = Regex("""^(au revoir|a bientot|bonne nuit|merci c'est tout|c'est bon merci|ca sera tout|a plus tard|a plus|bye|salut a plus)(?: jarvis)?[ .!]*$""")
+    private val stopRe = Regex("""^(stop|tais[- ]toi|taisez[- ]vous|silence|chut|ca suffit|arrete|arrete[- ]toi)(?: bassouda)?[ .!]*$""")
+    private val byeRe = Regex("""^(au revoir|a bientot|bonne nuit|merci c'est tout|c'est bon merci|ca sera tout|a plus tard|a plus|bye|salut a plus)(?: bassouda)?[ .!]*$""")
     fun isStop(raw: String) = stopRe.containsMatchIn(norm(afterWake(raw) ?: raw))
     fun isGoodbye(raw: String) = byeRe.containsMatchIn(norm(afterWake(raw) ?: raw))
 
-    private const val LEAD = """(?:(?:s'il te plait|s'il vous plait|stp|svp|peux[- ]tu|pouvez[- ]vous|tu peux|vous pouvez|veux[- ]tu|je veux|je voudrais|j'aimerais|jarvis|alors|maintenant|et|puis)\s+)*"""
+    private const val LEAD = """(?:(?:s'il te plait|s'il vous plait|stp|svp|peux[- ]tu|pouvez[- ]vous|tu peux|vous pouvez|veux[- ]tu|je veux|je voudrais|j'aimerais|bassouda|alors|maintenant|et|puis)\s+)*"""
     private val filler = Regex("""\b(l'application|l'appli|l'app|application|appli|app|le|la|les|l'|mon|ma|mes|moi|s'il te plait|stp|svp|de|des|du|un|une|sur|telephone)\b""")
     private fun clean(s: String) = s.replace(filler, " ").replace(Regex("\\s+"), " ").trim()
 
@@ -155,7 +155,10 @@ object LocalBrain {
         if (short && Regex("^(bonjour|salut|bonsoir|coucou|hello)\\b").containsMatchIn(s)) return "Bonjour ! Que puis-je faire pour vous ?"
         if (short && has("merci")) return "Avec plaisir."
         if (short && has("comment vas", "ca va", "comment allez")) return "Tous les systèmes fonctionnent parfaitement."
-        if (short && has("qui es-tu", "qui es tu", "tu es qui", "ton nom")) return "Je suis Jarvis, votre assistant personnel."
+        if (short && has("qui est votre createur", "qui est ton createur", "qui est votre concepteur", "qui est ton concepteur",
+            "qui t'a cree", "qui vous a cree", "qui t'a fabrique", "qui vous a fabrique", "qui t'a concu", "qui vous a concu",
+            "qui est a l'origine de toi", "qui est a l'origine de vous")) return "J'ai été créé par Bassouda Haïdara, mon créateur."
+        if (short && has("qui es-tu", "qui es tu", "tu es qui", "ton nom", "votre nom", "comment tu t'appelles", "comment vous appelez-vous")) return "Je suis Bassouda, votre assistant personnel."
         if (short && has("tu m'entends", "tu es la", "es-tu la")) return "Oui, je vous entends parfaitement."
         if (short && has("que peux-tu faire", "que sais-tu faire", "que sais tu faire", "que peux tu faire", "aide-moi", "aide moi", "help")) return HELP
         if (short && has("blague")) return jokes[Random.nextInt(jokes.size)]
