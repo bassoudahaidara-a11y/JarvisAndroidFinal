@@ -13,11 +13,13 @@ import kotlin.random.Random
 
 /** Cerveau local : comprend le français courant sans internet ni clé (téléphone, heure, date, calculs, notes, SMS, rappels, conversions…). */
 object LocalBrain {
-    private val wakeRe = Regex("""(?i)(?:\b(?:hey|he|hé|hei|ok|okay|salut|dis|ohé)\s+)?\bbassouda\b[\s,.!?:;-]*(.*)""",
+    // Accepte les deux mots de réveil et les variantes phonétiques courantes produites
+    // par la reconnaissance vocale française (ex. « Basouda », « Jervis »).
+    private val wakeRe = Regex("""(?i)(?:\b(?:hey|he|hé|hei|ok|okay|salut|dis|ohé)\s+)?\b(?:bassouda|basouda|bassuda|basuda|bassoda|jarvis|jervis|jarvise|jarviss)\b[\s,.!?:;-]*(.*)""",
         RegexOption.DOT_MATCHES_ALL)
 
-    /** « Hey Bassouda, quelle heure est-il ? » -> « quelle heure est-il ? » ; null si le mot d'éveil n'est pas là. */
-    fun afterWake(text: String): String? = wakeRe.find(text)?.groupValues?.get(1)?.trim()
+    /** Retire le mot de réveil reconnu ; null si aucun des deux mots n'est présent. */
+    fun afterWake(text: String): String? = wakeRe.find(norm(text))?.groupValues?.get(1)?.trim()
 
     private fun norm(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
         .replace(Regex("\\p{Mn}+"), "").replace("’", "'").trim()

@@ -71,6 +71,8 @@ class JarvisService : Service() {
     private var voiceMode = false
     private var convActive = false
     private var speechStarted = false
+    // Empêche de traiter deux fois le même mot de réveil (résultat partiel + final).
+    private var wakeTriggeredForSegment = false
     private var lastMicUiUpdate = 0L
     private var speaking = false
     private var awaitingConfirm = false
@@ -321,6 +323,8 @@ class JarvisService : Service() {
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
         }
     }
@@ -331,10 +335,14 @@ class JarvisService : Service() {
             Bus.listening = isAwaiting() && !speaking; Bus.state()
             val t = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
             val hadSpeech = speechStarted
+            val wakeAlreadyHandled = wakeTriggeredForSegment
+            wakeTriggeredForSegment = false
             speechStarted = false
             if (t.isNotBlank()) cancelConversationTimeout()
             else if (hadSpeech) scheduleConversationTimeout()
-            handleHeard(t)
+            // Le mot de réveil a déjà été traité dès le résultat partiel : ne pas
+            // redéclencher « J'écoute » sur le résultat final du même segment.
+            if (!wakeAlreadyHandled) handleHeard(t)
             scheduleRestart(300)
         }
         override fun onError(e: Int) {
@@ -359,6 +367,7 @@ class JarvisService : Service() {
             scheduleRestart(if (slow) 4000 else if (e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200 else 350)
         }
         override fun onReadyForSpeech(p: Bundle?) {
+            wakeTriggeredForSegment = false
             Bus.micRmsDb = -99f
             Bus.micLastAt = 0L
             Bus.micStatus = "Microphone actif · en attente de parole"
@@ -394,8 +403,18 @@ class JarvisService : Service() {
         override fun onBufferReceived(b: ByteArray?) {}
         override fun onEndOfSpeech() {}
         override fun onPartialResults(b: Bundle?) {
-            if (!b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).isNullOrEmpty()) {
-                cancelConversationTimeout()
+            val candidates = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+            if (candidates.isNotEmpty()) cancelConversationTimeout()
+
+            // Déclenche le réveil dès que le mot seul est reconnu, sans attendre
+            // la fin du délai de silence du moteur Android.
+            if (!wakeTriggeredForSegment && !isAwaiting() && !speaking &&
+                candidates.any { candidate ->
+                    val rest = LocalBrain.afterWake(candidate)
+                    rest != null && rest.isBlank()
+                }) {
+                wakeTriggeredForSegment = true
+                wake()
             }
         }
         override fun onEvent(t: Int, b: Bundle?) {}
