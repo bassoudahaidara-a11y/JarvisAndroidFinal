@@ -12,6 +12,7 @@ object FrenchCommandLanguage {
         Normalizer.normalize(raw.lowercase(Locale.ROOT), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
             .replace('’', '\'')
+            .replace('-', ' ')
             .replace(Regex("\\s+"), " ")
             .trim()
 
@@ -20,7 +21,7 @@ object FrenchCommandLanguage {
         Regex("^(?:est ce que )?tu pourrais(?: me)?\\s+"),
         Regex("^(?:peux tu|pourrais tu|voudrais tu)\\s+"),
         Regex("^(?:s'il te plait|s'il vous plait|stp|svp)[, ]+"),
-        Regex("^(?:jarvis[, ]+)?(?:j'aimerais que tu|je voudrais que tu|je souhaite que tu|je veux que tu)\\s+")
+        Regex("^(?:jarvis[, ]+)?(?:j'aimerais que tu|je voudrais que tu|je souhaite que tu|je veux que tu)(?: me)?\\s+")
     )
 
     private val verbForms = mapOf(
