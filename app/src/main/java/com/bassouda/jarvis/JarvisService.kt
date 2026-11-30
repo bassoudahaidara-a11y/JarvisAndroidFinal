@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit
  *
  * Modes d'écoute :
  *  - veille : on attend « Bassouda » ;
- *  - conversation : après « Bassouda » (ou une demande), on parle sans répéter Bassouda jusqu'à deux silences ;
+ *  - conversation : après « Bassouda », six secondes sans nouvelle parole ramènent à la veille ;
  *  - mode vocal permanent : touché sur l'orbe dans l'app, on parle sans jamais dire Bassouda.
  * Pendant que Bassouda parle, le micro est coupé ; quand il a fini, le micro se rallume.
  */
@@ -56,18 +56,38 @@ class JarvisService : Service() {
     private var tools: DeviceTools? = null
     private var client: LlmClient? = null
     private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var ttsUnavailable = false
+    private var pendingSpeech: String? = null
     private var stt: SpeechRecognizer? = null
     private var overlay: SiriOverlay? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var running = false
     private var voiceMode = false
     private var convActive = false
-    private var misses = 0
+    private var speechStarted = false
     private var speaking = false
     private var awaitingConfirm = false
     private var confirmCb: ((Boolean) -> Unit)? = null
     private var cardsThisTurn = 0
     private val restart = Runnable { startRecognizer() }
+    private val conversationTimeout = Runnable {
+        if (running && convActive && !voiceMode && !awaitingConfirm && !speaking) {
+            convActive = false
+            speechStarted = false
+            Bus.standby = true
+            Bus.listening = false
+            endConversationUi()
+            scheduleRestart(300)
+        }
+    }
+    private fun cancelConversationTimeout() { handler.removeCallbacks(conversationTimeout) }
+    private fun scheduleConversationTimeout() {
+        cancelConversationTimeout()
+        if (running && convActive && !voiceMode && !awaitingConfirm && !speaking) {
+            handler.postDelayed(conversationTimeout, 6000L)
+        }
+    }
     private val fenceRe = Regex("```([A-Za-z0-9+#_.-]*)[ \\t]*\\r?\\n(.*?)```", RegexOption.DOT_MATCHES_ALL)
 
     private val focusReq by lazy {
@@ -85,16 +105,48 @@ class JarvisService : Service() {
         try { startAsForeground() } catch (e: Exception) { stopSelf(); return }
         running = true
         overlay = SiriOverlay(this) { handler.post { stopSpeaking() } }
-        tts = TextToSpeech(this) { st ->
-            if (st == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.FRANCE
-                tts?.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(id: String?) { handler.post { speaking = true; stt?.cancel() } }
-                    override fun onDone(id: String?) { handler.post { speaking = false; afterSpeech() } }
-                    @Deprecated("API") override fun onError(id: String?) { handler.post { speaking = false; afterSpeech() } }
-                })
+        tts = TextToSpeech(this) { status ->
+            handler.post {
+                val engine = tts
+                if (status == TextToSpeech.SUCCESS && engine != null) {
+                    var languageStatus = engine.setLanguage(Locale.FRANCE)
+                    if (languageStatus < TextToSpeech.LANG_AVAILABLE) {
+                        languageStatus = engine.setLanguage(Locale.FRENCH)
+                    }
+                    engine.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(id: String?) { handler.post { speaking = true; stt?.cancel() } }
+                        override fun onDone(id: String?) { handler.post { speaking = false; afterSpeech() } }
+                        @Deprecated("API") override fun onError(id: String?) {
+                            handler.post {
+                                speaking = false
+                                Bus.post(Ev.Msg("Je n'ai pas réussi à prononcer cette réponse. Vérifiez le moteur de synthèse vocale français dans Android.", false))
+                                afterSpeech()
+                            }
+                        }
+                    })
+                    ttsReady = languageStatus >= TextToSpeech.LANG_AVAILABLE
+                    ttsUnavailable = !ttsReady
+                    if (ttsReady) {
+                        pendingSpeech?.let { queued -> pendingSpeech = null; speak(queued) }
+                    } else if (pendingSpeech != null) {
+                        pendingSpeech = null
+                        speaking = false
+                        Bus.speaking = false
+                        Bus.post(Ev.Msg("La voix française n'est pas disponible. Vérifiez ou installez les données vocales françaises dans les paramètres Android.", false))
+                        afterSpeech()
+                    }
+                } else {
+                    ttsUnavailable = true
+                    if (pendingSpeech != null) {
+                        pendingSpeech = null
+                        speaking = false
+                        Bus.speaking = false
+                        Bus.post(Ev.Msg("Le moteur de synthèse vocale Android n'a pas démarré. Vérifiez ses paramètres.", false))
+                        afterSpeech()
+                    }
+                }
             }
         }
         buildBrain()
@@ -198,7 +250,9 @@ class JarvisService : Service() {
         handler.post {
             voiceMode = !voiceMode
             Bus.voiceMode = voiceMode
-            convActive = false; misses = 0
+            convActive = false
+            speechStarted = false
+            cancelConversationTimeout()
             if (voiceMode) { tts?.stop(); speaking = false; handler.removeCallbacks(restart); startRecognizer() }
             Bus.state()
         }
@@ -219,24 +273,38 @@ class JarvisService : Service() {
         override fun onResults(b: Bundle) {
             Bus.listening = false; Bus.state()
             val t = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-            handleHeard(t); scheduleRestart(300)
+            val hadSpeech = speechStarted
+            speechStarted = false
+            if (t.isNotBlank()) cancelConversationTimeout()
+            else if (hadSpeech) scheduleConversationTimeout()
+            handleHeard(t)
+            scheduleRestart(300)
         }
         override fun onError(e: Int) {
             Bus.listening = false; Bus.state()
-            if (isAwaiting() && !voiceMode && !awaitingConfirm && (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
-                misses++
-                if (misses >= 2) { convActive = false; misses = 0; endConversationUi() }     // deux silences : retour à la veille
+            if (speechStarted) {
+                speechStarted = false
+                scheduleConversationTimeout()
             }
             val slow = e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER ||
                 e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS
             scheduleRestart(if (slow) 4000 else if (e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200 else 350)
         }
         override fun onReadyForSpeech(p: Bundle?) { Bus.listening = isAwaiting(); Bus.state() }
-        override fun onBeginningOfSpeech() {}
+        override fun onBeginningOfSpeech() {
+            if (isAwaiting()) {
+                speechStarted = true
+                cancelConversationTimeout()
+            }
+        }
         override fun onRmsChanged(v: Float) {}
         override fun onBufferReceived(b: ByteArray?) {}
         override fun onEndOfSpeech() {}
-        override fun onPartialResults(b: Bundle?) {}
+        override fun onPartialResults(b: Bundle?) {
+            if (!b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).isNullOrEmpty()) {
+                cancelConversationTimeout()
+            }
+        }
         override fun onEvent(t: Int, b: Bundle?) {}
     }
 
@@ -244,7 +312,11 @@ class JarvisService : Service() {
 
     private fun startRecognizer() {
         if (!running) return
-        if (speaking) { if (tts?.isSpeaking == true) { scheduleRestart(500); return } else speaking = false }
+        if (speaking) {
+            if (tts?.isSpeaking == true || pendingSpeech != null || (!ttsReady && !ttsUnavailable)) {
+                scheduleRestart(500); return
+            } else speaking = false
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { scheduleRestart(5000); return }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { scheduleRestart(8000); return }
         if (stt == null) stt = SpeechRecognizer.createSpeechRecognizer(this).also { it.setRecognitionListener(rl) }
@@ -255,6 +327,8 @@ class JarvisService : Service() {
     /** Ce que Bassouda vient d'entendre. */
     private fun handleHeard(t: String) {
         if (t.isBlank()) return
+        cancelConversationTimeout()
+        speechStarted = false
         if (awaitingConfirm) {
             val s = LocalBrain.normalize(t)
             val no = Regex("""\b(non|annule|annuler|refuse|pas du tout|stop|surtout pas)\b""").containsMatchIn(s)
@@ -271,7 +345,9 @@ class JarvisService : Service() {
     }
 
     private fun wake() {
-        convActive = true; misses = 0
+        cancelConversationTimeout()
+        speechStarted = false
+        convActive = true
         handler.post { if (overlayOk()) overlay?.show("J'écoute…", true, false) }
         Bus.state()
         speak("J'écoute.")
@@ -286,15 +362,36 @@ class JarvisService : Service() {
     private fun speak(sp: String) {
         handler.post {
             if (sp.isBlank()) { afterSpeech(); return@post }
+            if (!ttsReady) {
+                if (ttsUnavailable) {
+                    Bus.post(Ev.Msg("La synthèse vocale n'est pas disponible. Vérifiez la voix française dans les paramètres Android.", false))
+                    speaking = false; Bus.speaking = false; afterSpeech()
+                } else {
+                    pendingSpeech = sp
+                    speaking = true; Bus.speaking = true; Bus.state()
+                }
+                return@post
+            }
+            val engine = tts
+            if (engine == null) {
+                ttsUnavailable = true
+                Bus.post(Ev.Msg("Le moteur vocal Android est indisponible.", false))
+                speaking = false; Bus.speaking = false; afterSpeech()
+                return@post
+            }
             speaking = true; Bus.speaking = true; Bus.state()
-            tts?.setSpeechRate(prefs.getFloat("tts_rate", 1.0f))
+            engine.setSpeechRate(prefs.getFloat("tts_rate", 1.0f))
             val voiceVolume = prefs.getFloat("tts_volume", 1.0f).coerceIn(0.0f, 1.0f)
             val speechParams = Bundle().apply {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, voiceVolume)
             }
             (getSystemService(Context.AUDIO_SERVICE) as AudioManager).requestAudioFocus(focusReq)
-            val rc = tts?.speak(sp, TextToSpeech.QUEUE_FLUSH, speechParams, "j")
-            if (rc != TextToSpeech.SUCCESS) { speaking = false; afterSpeech() }
+            val rc = engine.speak(sp, TextToSpeech.QUEUE_FLUSH, speechParams, "bassouda_voice")
+            if (rc != TextToSpeech.SUCCESS) {
+                speaking = false; Bus.speaking = false
+                Bus.post(Ev.Msg("Android a refusé de lancer la synthèse vocale (code $rc). Vérifiez le moteur vocal et son volume.", false))
+                afterSpeech()
+            }
         }
     }
 
@@ -302,6 +399,8 @@ class JarvisService : Service() {
         try { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).abandonAudioFocusRequest(focusReq) } catch (e: Exception) { }
         Bus.speaking = false; Bus.state()
         if (overlayOk()) { if (isAwaiting()) overlay?.state(true, false) else overlay?.hideLater(2200) }
+        if (convActive && !voiceMode && !awaitingConfirm) scheduleConversationTimeout()
+        else cancelConversationTimeout()
         scheduleRestart(300)
     }
 
@@ -316,7 +415,11 @@ class JarvisService : Service() {
             speak(msg.replace("\n", " ") + " Dites oui ou non.")
         }
         latch.await(40, TimeUnit.SECONDS)
-        handler.post { awaitingConfirm = false; confirmCb = null }
+        handler.post {
+            awaitingConfirm = false
+            confirmCb = null
+            scheduleConversationTimeout()
+        }
         return result
     }
 
@@ -342,7 +445,12 @@ class JarvisService : Service() {
             }
         }
         Bus.thinking = false; Bus.state()
-        if (bye) handler.post { convActive = false; voiceMode = false; Bus.voiceMode = false; Bus.state() }
+        if (bye) handler.post {
+            convActive = false; voiceMode = false; speechStarted = false
+            Bus.voiceMode = false
+            cancelConversationTimeout()
+            Bus.state()
+        }
 
         // Le code n'est jamais écrit dans la conversation : fichier + carte copiable
         val blocks = fenceRe.findAll(answer).toList()

@@ -157,7 +157,7 @@ object LocalBrain {
         if (short && has("comment vas", "ca va", "comment allez")) return "Tous les systèmes fonctionnent parfaitement."
         if (short && has("qui est votre createur", "qui est ton createur", "qui est votre concepteur", "qui est ton concepteur",
             "qui t'a cree", "qui vous a cree", "qui t'a fabrique", "qui vous a fabrique", "qui t'a concu", "qui vous a concu",
-            "qui est a l'origine de toi", "qui est a l'origine de vous")) return "J'ai été créé par Bassouda Haïdara, mon créateur."
+            "qui est a l'origine de toi", "qui est a l'origine de vous")) return "J'ai été créé par Bassouda Haïdara."
         if (short && has("qui es-tu", "qui es tu", "tu es qui", "ton nom", "votre nom", "comment tu t'appelles", "comment vous appelez-vous")) return "Je suis Bassouda, votre assistant personnel."
         if (short && has("tu m'entends", "tu es la", "es-tu la")) return "Oui, je vous entends parfaitement."
         if (short && has("que peux-tu faire", "que sais-tu faire", "que sais tu faire", "que peux tu faire", "aide-moi", "aide moi", "help")) return HELP
@@ -208,6 +208,23 @@ object LocalBrain {
             return "Bien sûr. Donne-moi une opération ou un énoncé, par exemple : « 245 × 18 », « résous 3x + 5 = 20 » ou « calcule la vitesse avec la distance et le temps ». Je détaillerai les étapes."
         }
 
+        // --- Notes : traiter avant les moteurs généraux pour ne pas perdre l'intention ---
+        if (has("note") && has("efface", "supprime", "vide")) return run("note_clear")
+        if (has("mes notes", "liste des notes", "mes memos") && has("lis", "lire", "montre", "affiche", "liste", "quelles", "donne")) {
+            return run("note_list")
+        }
+        val notePatterns = listOf(
+            Regex("""^(?:s'il te plait\\s+)?(?:ecris|écris|redige|rédige|mets|ajoute|enregistre)\\s+(?:(?:aussi|ça|ca|cela|ceci)\\s+)?(?:dans|sur)\\s+(?:une|un|la|ma|mon)\\s+note(?:\\s+(?:que|sur))?\\s*[:,-]?\\s*(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:prends?\\s+en\\s+note|note(?:\\s+que)?)\\s*[:,-]?\\s*(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:ecris|écris|redige|rédige|ajoute|enregistre)\\s+(?:une\\s+)?note(?:\\s+(?:que|sur))?\\s*[:,-]?\\s*(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:ajoute|enregistre)\\s+(.+?)\\s+(?:a|à|dans)\\s+(?:mes|une|la)\\s+notes?$""", RegexOption.IGNORE_CASE)
+        )
+        val noteText = notePatterns.firstNotNullOfOrNull { it.find(spoken.trim())?.groupValues?.get(1)?.trim() }
+            ?.replace(Regex("""^(?:que\\s+|[:,-]\\s*)""", RegexOption.IGNORE_CASE), "")
+        if (!noteText.isNullOrBlank()) {
+            return done(run("note_add", "text" to noteText), "Note enregistrée dans les notes de Bassouda.")
+        }
+
         // --- Compréhension contextuelle hors ligne ---
         // On essaie d'abord la phrase originale, puis une version nettoyée qui
         // conserve les mots connus, les données numériques et les unités.
@@ -246,12 +263,7 @@ object LocalBrain {
                 "label" to m.groupValues[3].trim().ifBlank { "Rappel" }), "C'est noté, rappel à ${m.groupValues[1]} heures.")
         }
 
-        // --- Notes, SMS reçus, agenda ---
-        if (has("note") && has("efface", "supprime", "vide")) return run("note_clear")
-        if (has("mes notes", "liste des notes", "mes memos") && has("lis", "lire", "montre", "affiche", "quelles", "donne")) return run("note_list")
-        after("note que", "note", "prends en note", "prends note", "ajoute une note", "ajoute note", "enregistre une note")?.let {
-            return done(run("note_add", "text" to it.removePrefix("que ").trim()), "Note enregistrée.")
-        }
+        // --- SMS reçus, agenda ---
         if (short && has("sms", "messages") && has("lis", "lire", "derniers", "recus")) return run("read_sms", "count" to 5)
         if (has("agenda", "rendez-vous", "rendez vous", "calendrier") && has("quoi", "lis", "quels", "ai-je", "j'ai", "prevu", "demain", "aujourd'hui", "semaine")) {
             return run("read_calendar", "days" to (if (has("aujourd'hui")) 1 else if (has("demain")) 2 else 7))
