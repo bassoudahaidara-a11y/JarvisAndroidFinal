@@ -84,7 +84,8 @@ class JarvisService : Service() {
             Bus.standby = true
             Bus.listening = false
             endConversationUi()
-            scheduleRestart(300)
+            // La session de reconnaissance en cours se termine seule ; on évite
+            // de rappeler startListening() sur un recognizer encore occupé.
         }
     }
     private fun cancelConversationTimeout() { handler.removeCallbacks(conversationTimeout) }
@@ -122,7 +123,7 @@ class JarvisService : Service() {
                     engine.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(id: String?) { handler.post { speaking = true; stt?.cancel() } }
+                        override fun onStart(id: String?) { handler.post { speaking = true; Bus.listening = false; Bus.state(); stt?.cancel() } }
                         override fun onDone(id: String?) {
                             handler.post {
                                 speaking = false
@@ -320,13 +321,14 @@ class JarvisService : Service() {
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
         }
     }
 
     private val rl = object : RecognitionListener {
         override fun onResults(b: Bundle) {
-            Bus.listening = false; Bus.state()
+            // L'état logique reste stable pendant le redémarrage de la reconnaissance Android.
+            Bus.listening = isAwaiting() && !speaking; Bus.state()
             val t = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
             val hadSpeech = speechStarted
             speechStarted = false
@@ -336,7 +338,8 @@ class JarvisService : Service() {
             scheduleRestart(300)
         }
         override fun onError(e: Int) {
-            Bus.listening = false; Bus.state()
+            // Une session Android peut se terminer entre deux segments ; ne pas faire clignoter l'interface.
+            Bus.listening = isAwaiting() && !speaking; Bus.state()
             if (speechStarted) {
                 speechStarted = false
                 scheduleConversationTimeout()
@@ -441,6 +444,7 @@ class JarvisService : Service() {
         if (isAwaiting()) { submit(if (!rest.isNullOrBlank()) rest else t); return }
         if (rest == null) return                                                     // veille : sans « Bassouda », on ignore
         convActive = true                                                           // « Bassouda + demande » : suite possible sans répéter
+        Bus.standby = false
         submit(rest)
     }
 
@@ -448,6 +452,8 @@ class JarvisService : Service() {
         cancelConversationTimeout()
         speechStarted = false
         convActive = true
+        Bus.standby = false
+        Bus.listening = false
         handler.post { if (overlayOk()) overlay?.show("J'écoute…", true, false) }
         Bus.state()
         speak("J'écoute.")
@@ -563,7 +569,9 @@ class JarvisService : Service() {
 
     private fun afterSpeech() {
         try { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).abandonAudioFocusRequest(focusReq) } catch (e: Exception) { }
-        Bus.speaking = false; Bus.state()
+        Bus.speaking = false
+        Bus.listening = isAwaiting()
+        Bus.state()
         if (overlayOk()) { if (isAwaiting()) overlay?.state(true, false) else overlay?.hideLater(2200) }
         if (convActive && !voiceMode && !awaitingConfirm) scheduleConversationTimeout()
         else cancelConversationTimeout()
