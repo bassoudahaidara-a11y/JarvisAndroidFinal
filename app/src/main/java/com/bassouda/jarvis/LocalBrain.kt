@@ -252,22 +252,6 @@ object LocalBrain {
             return done(run("note_add", "text" to noteText), "Note enregistrée dans les notes de Bassouda.")
         }
 
-        /** Ajoute une explication courte aux calculs simples sans répéter les étapes déjà détaillées. */
-    private fun addStudyExplanation(answer: String, subject: String): String {
-        if (answer.contains("Explication :", ignoreCase = true)) return answer
-        val explanation = when (subject) {
-            "mathématiques" -> {
-                if (answer.contains("\n") || !Regex("""=\s*[-−]?\d""").containsMatchIn(answer)) return answer
-                "On respecte les priorités opératoires : parenthèses, puissances, multiplications et divisions, puis additions et soustractions."
-            }
-            "physique" ->
-                "La formule relie les grandeurs physiques. On remplace les lettres par les données, on calcule et on exprime le résultat dans l'unité indiquée."
-            else ->
-                "On choisit la relation chimique adaptée, on remplace les grandeurs par les données de l'énoncé et on vérifie l'unité du résultat."
-        }
-        return answer.trimEnd() + "\nExplication : " + explanation
-    }
-
     // --- Compréhension contextuelle hors ligne ---
         // On essaie d'abord la phrase originale, puis une version nettoyée qui
         // conserve les mots connus, les données numériques et les unités.
@@ -406,4 +390,21 @@ object LocalBrain {
         after("ouvre", "ouvrir", "lance", "lancer", "demarre", "demarrer", "va sur")?.let { return run("open_app", "name" to clean(it)) }
         return null
     }
+
+/** Ajoute une explication courte aux calculs simples sans répéter les étapes déjà détaillées. */
+    private fun addStudyExplanation(answer: String, subject: String): String {
+    if (answer.contains("Explication :", ignoreCase = true)) return answer
+    val explanation = when (subject) {
+        "mathématiques" -> {
+            if (answer.contains("\n") || !Regex("""=\s*[-−]?\d""").containsMatchIn(answer)) return answer
+            "On respecte les priorités opératoires : parenthèses, puissances, multiplications et divisions, puis additions et soustractions."
+        }
+        "physique" ->
+            "La formule relie les grandeurs physiques. On remplace les lettres par les données, on calcule et on exprime le résultat dans l'unité indiquée."
+        else ->
+            "On choisit la relation chimique adaptée, on remplace les grandeurs par les données de l'énoncé et on vérifie l'unité du résultat."
+    }
+    return answer.trimEnd() + "\nExplication : " + explanation
+    }
+
 }
