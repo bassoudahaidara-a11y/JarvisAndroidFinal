@@ -252,15 +252,31 @@ object LocalBrain {
             return done(run("note_add", "text" to noteText), "Note enregistrée dans les notes de Bassouda.")
         }
 
-        // --- Compréhension contextuelle hors ligne ---
+        /** Ajoute une explication courte aux calculs simples sans répéter les étapes déjà détaillées. */
+    private fun addStudyExplanation(answer: String, subject: String): String {
+        if (answer.contains("Explication :", ignoreCase = true)) return answer
+        val explanation = when (subject) {
+            "mathématiques" -> {
+                if (answer.contains("\n") || !Regex("""=\s*[-−]?\d""").containsMatchIn(answer)) return answer
+                "On respecte les priorités opératoires : parenthèses, puissances, multiplications et divisions, puis additions et soustractions."
+            }
+            "physique" ->
+                "La formule relie les grandeurs physiques. On remplace les lettres par les données, on calcule et on exprime le résultat dans l'unité indiquée."
+            else ->
+                "On choisit la relation chimique adaptée, on remplace les grandeurs par les données de l'énoncé et on vérifie l'unité du résultat."
+        }
+        return answer.trimEnd() + "\nExplication : " + explanation
+    }
+
+    // --- Compréhension contextuelle hors ligne ---
         // On essaie d'abord la phrase originale, puis une version nettoyée qui
         // conserve les mots connus, les données numériques et les unités.
         val scienceCandidates = OfflinePhraseInterpreter.candidates(s0)
         for (candidate in scienceCandidates) {
             BiologyEngine.solve(candidate)?.let { return it }
-            ChemistryEngine.solve(candidate)?.let { return it }
-            PhysicsEngine.solve(candidate)?.let { return it }
-            MathEngine.solve(candidate)?.let { return it }
+            ChemistryEngine.solve(candidate)?.let { return addStudyExplanation(it, "chimie") }
+            PhysicsEngine.solve(candidate)?.let { return addStudyExplanation(it, "physique") }
+            MathEngine.solve(candidate)?.let { return addStudyExplanation(it, "mathématiques") }
         }
 
         // Le moteur français complète les quatre moteurs : grammaire, vocabulaire,
