@@ -417,7 +417,7 @@ class MainActivity : Activity() {
         val on = isOnline() && !(prefs.getString("groq_key", "") ?: "").isBlank() && !prefs.getBoolean("offline_only", false)
         val l1 = when {
             Bus.thinking -> "● JE RÉFLÉCHIS…"
-            Bus.speaking -> "● JARVIS PARLE"
+            Bus.speaking -> "● BASSOUDA PARLE"
             on -> "● EN LIGNE · GROQ"
             else -> "● HORS LIGNE · COMMANDES DU TÉLÉPHONE"
         }
