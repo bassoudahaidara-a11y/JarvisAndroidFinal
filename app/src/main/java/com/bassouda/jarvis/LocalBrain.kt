@@ -201,6 +201,10 @@ object LocalBrain {
         }
         countdown(s)?.let { return it }
 
+        if (Regex("""^(fais moi des calculs|fais des calculs|donne moi des calculs|effectue des calculs|tu sais calculer|sais tu calculer)\\??$""").containsMatchIn(s)) {
+            return "Bien sûr. Donne-moi une opération ou un énoncé, par exemple : « 245 × 18 », « résous 3x + 5 = 20 » ou « calcule la vitesse avec la distance et le temps ». Je détaillerai les étapes."
+        }
+
         // --- Chimie, physique, mathématiques et conversions ---
         // Les moteurs spécialisés gardent la priorité pour les exercices scientifiques.
         BiologyEngine.solve(s0)?.let { return it }
