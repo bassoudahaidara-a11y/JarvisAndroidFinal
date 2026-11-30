@@ -237,7 +237,16 @@ object ChemistryEngine {
 
     fun solve(raw: String): String? {
         val s = norm(raw)
-        if (!has(s, "chimie|chimique|mole|mol|molaire|masse molaire|quantite de matiere|concentration|dilution|solute|solution|proportion|pourcentage|composition|entites|atomes|molecules|avogadro|formule brute|formule moleculaire|ph|poh|reaction|equation chimique|gaz|pression|volume molaire|rendement|densite|masse volumique|combustion|titrage|dosage|acide|base")) return null
+        if (!has(s, "chimie|chimique|mole|mol|molaire|masse molaire|quantite de matiere|concentration|dilution|solute|solution|proportion|pourcentage|composition|entites|atomes|molecules|avogadro|formule brute|formule moleculaire|ph|poh|reaction|equation chimique|gaz|pression|volume molaire|rendement|densite|masse volumique|combustion|titrage|dosage|acide|base|metaux|metal")) return null
+
+        if (has(s, "metaux|metal") && has(s, "donne|cite|liste|quels|exemples|nomme|connaitre|connais")) {
+            return "Quelques métaux courants, classés par familles :\n" +
+                "• Métaux alcalins : lithium (Li), sodium (Na), potassium (K).\n" +
+                "• Métaux alcalino-terreux : magnésium (Mg), calcium (Ca), strontium (Sr), baryum (Ba).\n" +
+                "• Métaux de transition : fer (Fe), cuivre (Cu), zinc (Zn), nickel (Ni), cobalt (Co), chrome (Cr), manganèse (Mn), titane (Ti), argent (Ag), or (Au), platine (Pt).\n" +
+                "• Autres métaux : aluminium (Al), étain (Sn), plomb (Pb), bismuth (Bi).\n" +
+                "Un métal est généralement un bon conducteur de chaleur et d'électricité ; beaucoup sont malléables et présentent un éclat métallique. Cette liste donne des exemples, pas tous les métaux du tableau périodique."
+        }
 
         if (has(s, "formule brute|formule empirique|formule moleculaire") && has(s, "pourcentage|masse|composition")) {
             val empirical = empiricalFormula(raw)
