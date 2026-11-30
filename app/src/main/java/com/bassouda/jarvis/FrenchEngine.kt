@@ -238,6 +238,7 @@ object FrenchEngine {
         found += FrenchVocabulary.concepts(n)
         found += FrenchAdvancedTools.concepts(n)
         found += FrenchPragmatics.concepts(raw)
+        found += FrenchKnowledge.concepts(raw)
         val relations = relationPhrases.filterValues { phrases -> phrases.any { containsPhrase(n, it) } }.keys
         val markers = exercisePhrases.filterValues { phrases -> phrases.any { containsPhrase(n, it) } }.keys
         return LanguageUnderstanding(n, tokens, instruction, questionType, found, relations, markers)
@@ -454,6 +455,7 @@ object FrenchEngine {
     fun solve(raw: String): String? {
         val n = norm(raw)
         if (n.isBlank()) return null
+        FrenchKnowledge.solve(raw)?.let { return it }
         FrenchPragmatics.solve(raw)?.let { return it }
         FrenchAdvancedTools.solve(raw)?.let { return it }
         conjugate(raw)?.let { return it }
