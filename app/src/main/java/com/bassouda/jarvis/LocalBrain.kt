@@ -205,12 +205,16 @@ object LocalBrain {
             return "Bien sûr. Donne-moi une opération ou un énoncé, par exemple : « 245 × 18 », « résous 3x + 5 = 20 » ou « calcule la vitesse avec la distance et le temps ». Je détaillerai les étapes."
         }
 
-        // --- Chimie, physique, mathématiques et conversions ---
-        // Les moteurs spécialisés gardent la priorité pour les exercices scientifiques.
-        BiologyEngine.solve(s0)?.let { return it }
-        ChemistryEngine.solve(s0)?.let { return it }
-        PhysicsEngine.solve(s0)?.let { return it }
-        MathEngine.solve(s0)?.let { return it }
+        // --- Compréhension contextuelle hors ligne ---
+        // On essaie d'abord la phrase originale, puis une version nettoyée qui
+        // conserve les mots connus, les données numériques et les unités.
+        val scienceCandidates = OfflinePhraseInterpreter.candidates(s0)
+        for (candidate in scienceCandidates) {
+            BiologyEngine.solve(candidate)?.let { return it }
+            ChemistryEngine.solve(candidate)?.let { return it }
+            PhysicsEngine.solve(candidate)?.let { return it }
+            MathEngine.solve(candidate)?.let { return it }
+        }
 
         // Le moteur français complète les quatre moteurs : grammaire, vocabulaire,
         // consignes, compréhension d'énoncés et expression écrite.
