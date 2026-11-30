@@ -125,21 +125,23 @@ class JarvisService : Service() {
                         override fun onStart(id: String?) { handler.post { speaking = true; stt?.cancel() } }
                         override fun onDone(id: String?) {
                             handler.post {
-                                if (id?.startsWith("bassouda_file_") == true) {
-                                    startAmplifiedPlayback(File(cacheDir, "$id.wav"))
-                                } else {
-                                    speaking = false
-                                    afterSpeech()
-                                }
+                                speaking = false
+                                afterSpeech()
                             }
                         }
                         @Deprecated("API") override fun onError(id: String?) {
                             handler.post {
-                                if (id?.startsWith("bassouda_file_") == true) {
-                                    File(cacheDir, "$id.wav").delete()
-                                }
                                 speaking = false
-                                Bus.post(Ev.Msg("Je n'ai pas réussi à prononcer cette réponse. Vérifiez le moteur de synthèse vocale français dans Android.", false))
+                                Bus.speaking = false
+                                Bus.post(Ev.Msg("La lecture vocale a échoué. Vérifiez le volume média et le moteur vocal Android.", false))
+                                afterSpeech()
+                            }
+                        }
+                        override fun onError(id: String?, errorCode: Int) {
+                            handler.post {
+                                speaking = false
+                                Bus.speaking = false
+                                Bus.post(Ev.Msg("Erreur de synthèse vocale Android (code $errorCode).", false))
                                 afterSpeech()
                             }
                         }
@@ -470,20 +472,24 @@ class JarvisService : Service() {
                 speaking = false; Bus.speaking = false; afterSpeech()
                 return@post
             }
-            speaking = true; Bus.speaking = true; Bus.state()
-            engine.setSpeechRate(prefs.getFloat("tts_rate", 1.0f))
+
+            // La parole est diffusée directement par Android : pas de fichier WAV intermédiaire.
+            // Le niveau du microphone ne participe jamais au contrôle de cette lecture.
+            speaking = true
+            Bus.speaking = true
+            Bus.state()
+            engine.setSpeechRate(prefs.getFloat("tts_rate", 1.0f).coerceIn(0.75f, 1.35f))
             val voiceVolume = prefs.getFloat("tts_volume", 1.0f).coerceIn(0.0f, 1.0f)
             val speechParams = Bundle().apply {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, voiceVolume)
             }
             (getSystemService(Context.AUDIO_SERVICE) as AudioManager).requestAudioFocus(focusReq)
-            val utteranceId = "bassouda_file_${System.currentTimeMillis()}"
-            val outputFile = File(cacheDir, "$utteranceId.wav")
-            val rc = engine.synthesizeToFile(sp, speechParams, outputFile, utteranceId)
+            val utteranceId = "bassouda_speech_${System.currentTimeMillis()}"
+            val rc = engine.speak(sp, TextToSpeech.QUEUE_FLUSH, speechParams, utteranceId)
             if (rc != TextToSpeech.SUCCESS) {
-                outputFile.delete()
-                speaking = false; Bus.speaking = false
-                Bus.post(Ev.Msg("Android a refusé de lancer la synthèse vocale (code $rc). Vérifiez le moteur vocal et son volume.", false))
+                speaking = false
+                Bus.speaking = false
+                Bus.post(Ev.Msg("Android n'a pas pu démarrer la lecture vocale (code $rc).", false))
                 afterSpeech()
             }
         }
