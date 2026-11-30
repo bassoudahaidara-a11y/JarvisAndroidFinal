@@ -251,6 +251,7 @@ object FrenchEngine {
     fun canonicalWord(raw: String): String? {
         val w = norm(raw)
         return lexicon.entries.firstOrNull { it.key == w || it.value.contains(w) }?.key
+            ?: irregular.entries.firstOrNull { (verb, forms) -> verb == w || forms.contains(w) }?.key
     }
 
     fun synonyms(raw: String): List<String> {
