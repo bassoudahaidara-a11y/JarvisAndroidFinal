@@ -32,14 +32,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Le cerveau de Jarvis, qui tourne en arrière-plan comme Siri : écoute « Jarvis », répond à voix haute,
+ * Le cerveau de Bassouda, qui tourne en arrière-plan comme Siri : écoute « Bassouda », répond à voix haute,
  * affiche une petite orbe en bas de l'écran, et continue même quand l'application est fermée.
  *
  * Modes d'écoute :
- *  - veille : on attend « Jarvis » ;
- *  - conversation : après « Jarvis » (ou une demande), on parle sans répéter Jarvis jusqu'à deux silences ;
- *  - mode vocal permanent : touché sur l'orbe dans l'app, on parle sans jamais dire Jarvis.
- * Pendant que Jarvis parle, le micro est coupé ; quand il a fini, le micro se rallume.
+ *  - veille : on attend « Bassouda » ;
+ *  - conversation : après « Bassouda » (ou une demande), on parle sans répéter Bassouda jusqu'à deux silences ;
+ *  - mode vocal permanent : touché sur l'orbe dans l'app, on parle sans jamais dire Bassouda.
+ * Pendant que Bassouda parle, le micro est coupé ; quand il a fini, le micro se rallume.
  */
 class JarvisService : Service() {
     companion object {
@@ -128,13 +128,13 @@ class JarvisService : Service() {
 
     private fun startAsForeground() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel("jarvis", "Jarvis à l'écoute", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel("jarvis", "Bassouda à l'écoute", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stopI = PendingIntent.getService(this, 1, Intent(this, JarvisService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, "jarvis")
             .setSmallIcon(R.drawable.ic_stat_jarvis)
-            .setContentTitle("Jarvis est à l'écoute")
-            .setContentText("Dites « Jarvis » · touchez pour ouvrir")
+            .setContentTitle("Bassouda est à l'écoute")
+            .setContentText("Dites « Bassouda » · touchez pour ouvrir")
             .setContentIntent(open).setOngoing(true)
             .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat_jarvis), "Arrêter", stopI).build())
             .build()
@@ -193,7 +193,7 @@ class JarvisService : Service() {
         }.start()
     }
 
-    /** Toucher l'orbe dans l'app : mode vocal permanent (on parle sans dire Jarvis), ou retour à la veille. */
+    /** Toucher l'orbe dans l'app : mode vocal permanent (on parle sans dire Bassouda), ou retour à la veille. */
     fun toggleVoiceMode() {
         handler.post {
             voiceMode = !voiceMode
@@ -252,7 +252,7 @@ class JarvisService : Service() {
         try { stt?.startListening(recIntent) } catch (e: Exception) { scheduleRestart(1500) }
     }
 
-    /** Ce que Jarvis vient d'entendre. */
+    /** Ce que Bassouda vient d'entendre. */
     private fun handleHeard(t: String) {
         if (t.isBlank()) return
         if (awaitingConfirm) {
@@ -263,10 +263,10 @@ class JarvisService : Service() {
             return
         }
         val rest = LocalBrain.afterWake(t)
-        if (rest != null && rest.isBlank()) { wake(); return }                       // « Jarvis » seul
+        if (rest != null && rest.isBlank()) { wake(); return }                       // « Bassouda » seul
         if (isAwaiting()) { misses = 0; submit(if (!rest.isNullOrBlank()) rest else t); return }
-        if (rest == null) return                                                     // veille : sans « Jarvis », on ignore
-        convActive = true; misses = 0                                                // « Jarvis + demande » : suite possible sans répéter
+        if (rest == null) return                                                     // veille : sans « Bassouda », on ignore
+        convActive = true; misses = 0                                                // « Bassouda + demande » : suite possible sans répéter
         submit(rest)
     }
 
@@ -348,7 +348,7 @@ class JarvisService : Service() {
         val blocks = fenceRe.findAll(answer).toList()
         var shown = answer
         for (b in blocks) shown = shown.replace(b.value, "")
-        if (blocks.isNotEmpty() && shown.isBlank()) shown = "Voici le code, enregistré dans Téléchargements/Jarvis."
+        if (blocks.isNotEmpty() && shown.isBlank()) shown = "Voici le code, enregistré dans Téléchargements/Bassouda."
         reply(shown.trim())
         for ((n, b) in blocks.withIndex()) {
             val code = b.groupValues[2].trimEnd()
