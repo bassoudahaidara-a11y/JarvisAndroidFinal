@@ -185,7 +185,8 @@ object FrenchKnowledge {
         )
         return patterns.firstNotNullOfOrNull { p ->
             p.find(n)?.groupValues?.getOrNull(1)?.trim()?.trimEnd('?', '.', '!')
-        }?.removePrefix("le mot ")?.removePrefix("l'expression ")?.removePrefix("le terme ")?.trim()
+        }?.removePrefix("le mot ")?.removePrefix("l'expression ")?.removePrefix("le terme ")
+            ?.removePrefix("le ")?.removePrefix("la ")?.removePrefix("les ")?.removePrefix("l'")?.trim()
     }
 
     private val spellingTips = mapOf(
@@ -214,11 +215,11 @@ object FrenchKnowledge {
         val asks = Regex("\\b(difference entre|quand utiliser|comment choisir entre|ne pas confondre|explique la difference entre)\\b").find(n)
         if (asks != null) {
             val tail = n.substring(asks.range.last + 1).trim()
-            val key = spellingTips.keys.firstOrNull { norm(it) == tail || norm(it).replace(" / ", " ") == tail.replace(" et ", " ") }
-            if (key != null) return spellingTips.getValue(key)
             val pair = spellingTips.entries.firstOrNull { (k, _) ->
-                val bits = norm(k).split(" ")
-                bits.size == 3 && bits[0] in tail && bits[2] in tail
+                val parts = k.split("/").map { norm(it).trim() }.filter { it.isNotBlank() }
+                parts.size == 2 && parts.all { part ->
+                    Regex("(^| )" + Regex.escape(part) + "( |$)").containsMatchIn(tail)
+                }
             }
             if (pair != null) return pair.value
         }
