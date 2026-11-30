@@ -129,7 +129,30 @@ object LocalBrain {
         return m.groupValues[1].filter { it.isDigit() || it == '+' }
     }
 
+    /** Essaie d'abord la phrase entière, puis une version filtrée des mots reconnus. */
     fun handle(raw: String, t: DeviceTools, online: Boolean = false): String? {
+        handleSingle(raw, t, online)?.let { return it }
+        for (candidate in OfflinePhraseInterpreter.candidates(raw).drop(1)) {
+            if (normalize(candidate) == normalize(raw)) continue
+            handleSingle(candidate, t, online)?.let { return it }
+        }
+        return null
+    }
+
+    /** Réponse de secours courte : ne prétend pas connaître une demande non comprise. */
+    fun unknownReply(raw: String): String {
+        val n = normalize(raw)
+        return when {
+            n.endsWith(" et") || n.endsWith(" avec") || n.endsWith(" parce que") ->
+                "J'ai compris le début de ta phrase. Continue ton idée pour que je puisse répondre correctement."
+            Regex("""\b(que signifie|que veut dire|definition de|c'est quoi)\b""").containsMatchIn(n) ->
+                "Je n'ai pas reconnu le mot à définir. Essaie de le prononcer ou de l'écrire autrement."
+            else ->
+                "Je n'ai pas encore identifié précisément ta demande. Reformule-la avec le sujet et l'action principale."
+        }
+    }
+
+    private fun handleSingle(raw: String, t: DeviceTools, online: Boolean = false): String? {
         val wake = afterWake(raw)
         val spoken = wake ?: raw
         val s0 = FrenchCommandLanguage.toCommand(spoken)
@@ -160,7 +183,11 @@ object LocalBrain {
             "qui est a l'origine de toi", "qui est a l'origine de vous")) return "J'ai été créé par Bassouda Haïdara."
         if (short && has("qui es-tu", "qui es tu", "tu es qui", "ton nom", "votre nom", "comment tu t'appelles", "comment vous appelez-vous")) return "Je suis Bassouda, votre assistant personnel."
         if (short && has("tu m'entends", "tu es la", "es-tu la")) return "Oui, je vous entends parfaitement."
-        if (short && has("que peux-tu faire", "que sais-tu faire", "que sais tu faire", "que peux tu faire", "aide-moi", "aide moi", "help")) return HELP
+        val asksOfflineCapabilities =
+            Regex("""\b(hors ligne|en hors|sans internet|sans connexion|sans reseau|offline)\b""").containsMatchIn(s) &&
+            Regex("""\b(que|quoi|quels?|quelles|peux|pouvez|sais|faire|capable|fonctions?|commandes?|possible)\b""").containsMatchIn(s)
+        if (asksOfflineCapabilities) return HELP
+        if (short && has("aide-moi", "aide moi", "help")) return "Bien sûr. Posez votre question ou dites-moi ce que vous voulez faire."
         if (short && has("blague")) return jokes[Random.nextInt(jokes.size)]
         if (short && has("pile ou face")) return if (Random.nextBoolean()) "Pile." else "Face."
         if (short && Regex("""\b(lance|jette|lancer)\s+(?:un|1)\s+de\b""").containsMatchIn(s)) return "Le dé donne ${Random.nextInt(1, 7)}."
