@@ -92,12 +92,12 @@ object OfflinePhraseInterpreter {
         val kept = tokens.filter { token ->
             val bare = token.trim('.', ',', ';', ':', '?', '!')
             bare in common || bare in scientific || bare in units ||
-                FrenchEngine.canonicalWord(bare) != null ||
+                FrenchEngine.canonicalWord(bare) != null || FrenchKnowledge.knows(bare) ||
                 bare.any { it.isDigit() } || bare in setOf("x","y","z","a","b","c","m","n","p","v","f","r","t","g","e","pi")
         }
         val recognized = kept.count { token ->
             val bare = token.trim('.', ',', ';', ':', '?', '!')
-            bare in scientific || bare in units || bare.any { it.isDigit() } ||
+            bare in scientific || bare in units || FrenchKnowledge.knows(bare) || bare.any { it.isDigit() } ||
                 bare in setOf("ouvre","ouvrir","allume","allumer","eteins","eteindre","coupe","regle","lance",
                     "ecris","redige","ajoute","enregistre","note","notes","prends","lis","lire","montre",
                     "affiche","cherche","appelle","envoie","rappelle","calcule","explique","lampe","flash",
