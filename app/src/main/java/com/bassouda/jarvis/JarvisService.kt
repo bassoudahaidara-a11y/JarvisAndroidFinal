@@ -528,12 +528,12 @@ class JarvisService : Service() {
         val t = tools
         val answer: String = when {
             bye -> "À bientôt."
-            t == null -> LocalBrain.HELP
+            t == null -> LocalBrain.unknownReply(cmd)
             else -> LocalBrain.quick(cmd, t) ?: run {
                 val c = client
                 var a = if (c != null && isOnline()) c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
-                        else LocalBrain.handle(cmd, t) ?: LocalBrain.HELP
-                if (a.startsWith("Erreur réseau")) a = LocalBrain.handle(cmd, t) ?: LocalBrain.HELP
+                        else LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
+                if (a.startsWith("Erreur réseau")) a = LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
                 a
             }
         }
