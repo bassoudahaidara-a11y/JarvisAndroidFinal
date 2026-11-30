@@ -332,5 +332,14 @@ object FrenchKnowledge {
         return null
     }
 
+    /** Indique si un mot ou une expression appartient au vocabulaire local connu. */
+    fun knows(raw: String): Boolean {
+        val q = norm(raw)
+        if (q.isBlank()) return false
+        return entries.any { entry ->
+            norm(entry.word) == q || entry.variants.any { norm(it) == q }
+        }
+    }
+
     fun entriesCount(): Int = entries.size
 }
