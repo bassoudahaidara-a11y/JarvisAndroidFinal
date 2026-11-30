@@ -313,6 +313,36 @@ class MainActivity : Activity() {
         }
         box.addView(speed)
 
+        // Volume de synthèse vocale : indépendant du réglage de vitesse.
+        val savedVolume = (prefs.getFloat("tts_volume", 1.0f) * 100f).toInt().coerceIn(0, 100)
+        val volumeHeader = TextView(this).apply {
+            text = "VOLUME DE LA VOIX : $savedVolume %"
+            setTextColor(Color.argb(200, 130, 215, 225)); textSize = 11f
+            typeface = Typeface.MONOSPACE; letterSpacing = 0.15f
+            setPadding(dp(8), dp(14), 0, dp(4))
+        }
+        box.addView(volumeHeader)
+        val volumeSeek = SeekBar(this).apply {
+            max = 100
+            progress = savedVolume
+            contentDescription = "Volume de la voix de Jarvis"
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    prefs.edit().putFloat("tts_volume", progress / 100f).apply()
+                    volumeHeader.text = "VOLUME DE LA VOIX : $progress %"
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+        box.addView(volumeSeek, LinearLayout.LayoutParams(-1, dp(48)))
+        box.addView(TextView(this).apply {
+            text = "Diminuez pour une voix plus douce ; augmentez pour une voix plus forte. Le volume général du téléphone reste aussi actif."
+            setTextColor(Color.argb(165, 170, 205, 210)); textSize = 11f
+            setPadding(dp(8), 0, dp(8), dp(4))
+        })
+
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(6)) }
         actions.addView(chip("CLÉ API") { showKeyScreen() })
         actions.addView(chip("TEST") { prefs.edit().putBoolean("setup_done", true).apply(); showMain(); JarvisService.instance?.diagnose() })
