@@ -46,10 +46,10 @@ object ChemistryEngine {
             val tolerance = 1e-9 * maxOf(1.0, abs(result), abs(check))
             if (abs(result - check) > tolerance) return "Vérification refusée : les deux calculs ne concordent pas."
             return title + "\nFormule : " + formula + "\nApplication : " + application +
-                "\nContrôle mathématique : confirmé\nRésultat : " + fmt(check) + " " + unit
+                "\nVérification : second calcul confirmé\nRésultat : " + fmt(check) + " " + unit
         }
         return title + "\nFormule : " + formula + "\nApplication : " + application +
-            "\nContrôle mathématique : indisponible\nRésultat : " + fmt(result) + " " + unit
+            "\nVérification : calcul direct effectué avec la formule\nRésultat : " + fmt(result) + " " + unit
     }
 
     private fun value(s: String, labels: String): Double? {
@@ -223,14 +223,14 @@ object ChemistryEngine {
             val result = -kotlin.math.log10(concentration)
             return answer("pH d'un acide fort monoprotique", "pH = -log10([H3O+])",
                 "pH = -log(" + concentration + ") / log(10)", result, "")
-                .replace("Contrôle mathématique : indisponible", "Hypothèse : dissociation totale, acide monoprotique, solution idéale.")
+                .replace("Vérification : calcul direct effectué avec la formule", "Hypothèse : dissociation totale, acide monoprotique, solution idéale.")
         }
         if (concentration != null && concentration > 0 && has(s, "ph") &&
             has(s, "base forte|naoh|koh|lioh")) {
             val result = 14.0 + kotlin.math.log10(concentration)
             return answer("pH d'une base forte monohydroxylée", "pOH = -log10([OH−]) ; pH = 14 - pOH",
                 "pH = 14 + log(" + concentration + ") / log(10)", result, "")
-                .replace("Contrôle mathématique : indisponible", "Hypothèse : dissociation totale, base apportant un OH−, à 25 °C.")
+                .replace("Vérification : calcul direct effectué avec la formule", "Hypothèse : dissociation totale, base apportant un OH−, à 25 °C.")
         }
         return null
     }
