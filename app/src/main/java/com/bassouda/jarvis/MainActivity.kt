@@ -39,7 +39,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * L'écran de Jarvis. Le cerveau tourne dans JarvisService (arrière-plan) ; cet écran affiche la conversation,
+ * L'écran de Bassouda. Le cerveau tourne dans JarvisService (arrière-plan) ; cet écran affiche la conversation,
  * les réglages, et le cœur de l'orbe qui active le mode vocal permanent.
  */
 class MainActivity : Activity() {
@@ -196,7 +196,7 @@ class MainActivity : Activity() {
             typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(6))
         })
         box.addView(TextView(this).apply {
-            text = "Collez votre clé pour activer Jarvis."; setTextColor(Color.argb(200, 170, 205, 210))
+            text = "Collez votre clé pour activer Bassouda."; setTextColor(Color.argb(200, 170, 205, 210))
             gravity = Gravity.CENTER; textSize = 13f; setPadding(0, 0, 0, dp(12))
         })
         val et = field("gsk_...", true).apply { setText(prefs.getString("groq_key", "") ?: "") }
@@ -227,7 +227,7 @@ class MainActivity : Activity() {
         setContentView(r)
     }
 
-    // ---------- Réglages : tout ce qu'il faut pour que Jarvis réponde partout, comme Siri ----------
+    // ---------- Réglages : tout ce qu'il faut pour que Bassouda réponde partout, comme Siri ----------
     private fun granted(vararg p: String) = p.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
     private fun reqPerms(vararg p: String) { requestPermissions(p.toList().toTypedArray(), 7) }
 
@@ -271,13 +271,13 @@ class MainActivity : Activity() {
             text = "RÉGLAGES"; setTextColor(CYAN); textSize = 15f; letterSpacing = 0.2f; typeface = Typeface.MONOSPACE; setPadding(dp(6), 0, 0, dp(2))
         })
         box.addView(TextView(this).apply {
-            text = "Activez ce qui est en orange pour que Jarvis réponde partout, même application fermée ou écran verrouillé."
+            text = "Activez ce qui est en orange pour que Bassouda réponde partout, même application fermée ou écran verrouillé."
             setTextColor(Color.argb(200, 170, 205, 210)); textSize = 12f; setPadding(dp(6), 0, dp(6), dp(10))
         })
         box.addView(settingRow("Micro", "Pour vous entendre", granted(Manifest.permission.RECORD_AUDIO), "ACTIVER") { reqPerms(Manifest.permission.RECORD_AUDIO) })
         if (Build.VERSION.SDK_INT >= 33)
-            box.addView(settingRow("Notifications", "Affiche que Jarvis est à l'écoute", granted(Manifest.permission.POST_NOTIFICATIONS), "ACTIVER") { reqPerms(Manifest.permission.POST_NOTIFICATIONS) })
-        box.addView(settingRow("Bulle Jarvis par-dessus les apps", "Petite orbe en bas de l'écran, comme Siri", Settings.canDrawOverlays(this), "ACTIVER") {
+            box.addView(settingRow("Notifications", "Affiche que Bassouda est à l'écoute", granted(Manifest.permission.POST_NOTIFICATIONS), "ACTIVER") { reqPerms(Manifest.permission.POST_NOTIFICATIONS) })
+        box.addView(settingRow("Bulle Bassouda par-dessus les apps", "Petite orbe en bas de l'écran, comme Siri", Settings.canDrawOverlays(this), "ACTIVER") {
             launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         })
         box.addView(settingRow("Batterie sans restriction", "Garde l'écoute en arrière-plan",
@@ -325,7 +325,7 @@ class MainActivity : Activity() {
         val volumeSeek = SeekBar(this).apply {
             max = 100
             progress = savedVolume
-            contentDescription = "Volume de la voix de Jarvis"
+            contentDescription = "Volume de la voix de Bassouda"
             setPadding(dp(8), 0, dp(8), 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -389,11 +389,11 @@ class MainActivity : Activity() {
         bar.addView(chip("RÉGLAGES") { showSettings() })
         bar.addView(chip("TEST") {
             val s = JarvisService.instance
-            if (s == null) Toast.makeText(this, "Jarvis démarre, réessayez dans un instant", Toast.LENGTH_SHORT).show() else s.diagnose()
+            if (s == null) Toast.makeText(this, "Bassouda démarre, réessayez dans un instant", Toast.LENGTH_SHORT).show() else s.diagnose()
         })
         r.addView(bar)
         setContentView(r)
-        if (Bus.history().isEmpty()) Bus.post(Ev.Msg("Systèmes en ligne. Dites « Jarvis » quand vous voulez, même application fermée. Touchez le cœur de l'orbe pour parler sans dire Jarvis.", false))
+        if (Bus.history().isEmpty()) Bus.post(Ev.Msg("Systèmes en ligne. Dites « Bassouda » quand vous voulez, même application fermée. Touchez le cœur de l'orbe pour parler sans dire Bassouda.", false))
         renderAll(); applyState(); ensureService()
     }
 
@@ -401,13 +401,13 @@ class MainActivity : Activity() {
         val t = input.text.toString()
         if (t.isBlank()) return
         val s = JarvisService.instance
-        if (s == null) { ensureService(); Toast.makeText(this, "Jarvis démarre, réessayez dans un instant", Toast.LENGTH_SHORT).show(); return }
+        if (s == null) { ensureService(); Toast.makeText(this, "Bassouda démarre, réessayez dans un instant", Toast.LENGTH_SHORT).show(); return }
         input.setText(""); s.submit(t)
     }
 
     private fun toggleVoice() {
         val s = JarvisService.instance
-        if (s == null) { ensureService(); Toast.makeText(this, "Jarvis démarre, touchez de nouveau dans un instant", Toast.LENGTH_SHORT).show() }
+        if (s == null) { ensureService(); Toast.makeText(this, "Bassouda démarre, touchez de nouveau dans un instant", Toast.LENGTH_SHORT).show() }
         else s.toggleVoiceMode()
     }
 
@@ -422,8 +422,8 @@ class MainActivity : Activity() {
             else -> "● HORS LIGNE · COMMANDES DU TÉLÉPHONE"
         }
         val l2 = when {
-            Bus.voiceMode -> "MODE VOCAL · parlez sans dire Jarvis (touchez le cœur pour arrêter)"
-            Bus.standby -> "À L'ÉCOUTE · dites « Jarvis », même application fermée"
+            Bus.voiceMode -> "MODE VOCAL · parlez sans dire Bassouda (touchez le cœur pour arrêter)"
+            Bus.standby -> "À L'ÉCOUTE · dites « Bassouda », même application fermée"
             else -> "écoute arrêtée · touchez le cœur de l'orbe"
         }
         mode.text = l1 + "\n" + l2
@@ -582,7 +582,7 @@ class MainActivity : Activity() {
         row.addView(chip("ENREGISTRER") {
             Thread {
                 val u = try { Services.saveImage(this@MainActivity, bmp, "jarvis_${System.currentTimeMillis()}.jpg") } catch (e: Exception) { null }
-                runOnUiThread { Toast.makeText(this@MainActivity, if (u != null) "Enregistrée dans Galerie > Jarvis" else "Échec de l'enregistrement", Toast.LENGTH_LONG).show() }
+                runOnUiThread { Toast.makeText(this@MainActivity, if (u != null) "Enregistrée dans Galerie > Bassouda" else "Échec de l'enregistrement", Toast.LENGTH_LONG).show() }
             }.start()
         })
         row.addView(chip("FERMER") { d.dismiss() })
