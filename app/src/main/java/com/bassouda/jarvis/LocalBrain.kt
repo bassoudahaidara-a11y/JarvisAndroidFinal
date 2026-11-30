@@ -131,7 +131,8 @@ object LocalBrain {
 
     fun handle(raw: String, t: DeviceTools, online: Boolean = false): String? {
         val wake = afterWake(raw)
-        val s0 = wake ?: raw
+        val spoken = wake ?: raw
+        val s0 = FrenchCommandLanguage.toCommand(spoken)
         val s = norm(s0)
         val words = s.split(Regex("\\s+")).count { it.isNotBlank() }
         val short = words <= 8
