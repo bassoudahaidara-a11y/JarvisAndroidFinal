@@ -25,6 +25,10 @@ object Bus {
     @Volatile var uiVisible = false
     @Volatile var thinking = false
     @Volatile var listening = false
+    /** Niveau RMS indicatif fourni par Android SpeechRecognizer, non calibré en laboratoire. */
+    @Volatile var micRmsDb: Float = -99f
+    @Volatile var micLastAt: Long = 0L
+    @Volatile var micStatus: String = "En attente du microphone"
     @Volatile var speaking = false
     @Volatile var standby = false          // le service écoute (veille « Jarvis »)
     @Volatile var voiceMode = false        // mode vocal permanent : on parle sans dire Jarvis
