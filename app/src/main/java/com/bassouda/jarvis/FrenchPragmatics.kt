@@ -40,6 +40,7 @@ object FrenchPragmatics {
 
     private val idioms = listOf(
         Meaning("avoir l'air", "sembler, donner une certaine impression", listOf("sembler", "paraître", "donner l'impression"), "courant"),
+        Meaning("donner l'air", "donner une impression ou faire paraître quelqu'un ou quelque chose d'une certaine manière ; le sens exact dépend de la phrase", listOf("donner l'impression", "faire paraître", "sembler"), "courant"),
         Meaning("donner l'air de", "faire penser que quelqu'un ou quelque chose possède une qualité ou se trouve dans un état", listOf("sembler", "avoir l'air de", "donner l'impression de"), "courant"),
         Meaning("avoir l'air de rien", "paraître insignifiant ou discret, alors que la situation peut être plus importante", listOf("sembler anodin", "paraître sans importance"), "familier"),
         Meaning("faire semblant", "agir comme si quelque chose était vrai alors que ce n'est pas le cas", listOf("simuler", "feindre"), "courant"),
