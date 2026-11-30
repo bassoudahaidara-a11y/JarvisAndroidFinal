@@ -29,7 +29,16 @@ object OfflinePhraseInterpreter {
         "determiner","montre","montrer","verifie","verifier","fais","faire","exercice",
         "question","reponse","resultat","valeur","valeurs","formule","formules","application",
         "utilise","utiliser","donnees","donnee","sachant","lorsque","lorsqu","on","aussi",
-        "svp","stp","s'il","plait","voudrais","veux","peux","peut","pouvez","pourrais"
+        "svp","stp","s'il","plait","voudrais","veux","peux","peut","pouvez","pourrais",
+        "ouvre","ouvrir","ouvert","allume","allumer","eteins","eteindre","eteint","coupe","couper",
+        "regle","regler","augmente","augmenter","baisse","baisser","lance","lancer","ferme","fermer",
+        "ecris","ecrire","redige","rediger","ajoute","ajouter","enregistre","enregistrer","note","notes",
+        "prends","prendre","lis","lire","montre","montrer","affiche","afficher","cherche","chercher",
+        "appelle","appeler","envoie","envoyer","rappelle","rappeler","calcule","calculer","explique","expliquer",
+        "lampe","flash","torche","volume","son","luminosite","ecran","application","appli","calculatrice",
+        "alarme","reveil","minuteur","chrono","rappel","contact","sms","message","whatsapp","agenda",
+        "fichier","photo","image","musique","gps","wifi","bluetooth","telephone","appareil",
+        "blague","bonjour","salut","merci","meteo","date","heure","temps","batterie","stockage"
     )
 
     private val scientific = setOf(
@@ -83,11 +92,19 @@ object OfflinePhraseInterpreter {
         val kept = tokens.filter { token ->
             val bare = token.trim('.', ',', ';', ':', '?', '!')
             bare in common || bare in scientific || bare in units ||
+                FrenchEngine.canonicalWord(bare) != null ||
                 bare.any { it.isDigit() } || bare in setOf("x","y","z","a","b","c","m","n","p","v","f","r","t","g","e","pi")
         }
         val recognized = kept.count { token ->
             val bare = token.trim('.', ',', ';', ':', '?', '!')
-            bare in scientific || bare in units || bare.any { it.isDigit() }
+            bare in scientific || bare in units || bare.any { it.isDigit() } ||
+                bare in setOf("ouvre","ouvrir","allume","allumer","eteins","eteindre","coupe","regle","lance",
+                    "ecris","redige","ajoute","enregistre","note","notes","prends","lis","lire","montre",
+                    "affiche","cherche","appelle","envoie","rappelle","calcule","explique","lampe","flash",
+                    "torche","volume","son","luminosite","ecran","application","calculatrice","alarme",
+                    "reveil","minuteur","chrono","rappel","contact","sms","message","whatsapp","agenda",
+                    "fichier","photo","image","musique","gps","wifi","bluetooth","telephone","batterie",
+                    "stockage","blague","bonjour","salut","merci","meteo","date","heure")
         }
         if (kept.size >= 2 && recognized >= 2 && kept.size < tokens.size) {
             result.add(kept.joinToString(" "))
