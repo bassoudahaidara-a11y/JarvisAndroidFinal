@@ -69,9 +69,9 @@ object PhysicsEngine {
             if (abs(checked - result) > tolerance) {
                 return "Vérification refusée : les deux moteurs donnent des résultats différents. Je préfère ne pas annoncer de valeur incertaine."
             }
-            return "$name\\nFormule : $formula\\nApplication : $calc\\nContrôle mathématique : confirmé\\nRésultat : ${MathEngine.fmt(checked)} $unit"
+            return "$name\\nFormule : $formula\\nApplication : $calc\\nVérification : second calcul confirmé\\nRésultat : ${MathEngine.fmt(checked)} $unit"
         }
-        return "$name\\nFormule : $formula\\nApplication : $calc\\nContrôle mathématique : indisponible pour cette écriture\\nRésultat : ${MathEngine.fmt(result)} $unit"
+        return "$name\\nFormule : $formula\\nApplication : $calc\\nVérification : résultat calculé directement avec la formule\\nRésultat : ${MathEngine.fmt(result)} $unit"
     }
 
     private fun has(s: String, words: String) = Regex("\\b(?:$words)\\b").containsMatchIn(s)
