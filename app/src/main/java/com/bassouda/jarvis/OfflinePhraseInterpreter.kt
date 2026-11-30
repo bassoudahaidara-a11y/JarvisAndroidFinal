@@ -38,7 +38,7 @@ object OfflinePhraseInterpreter {
         "lampe","flash","torche","volume","son","luminosite","ecran","application","appli","calculatrice",
         "alarme","reveil","minuteur","chrono","rappel","contact","sms","message","whatsapp","agenda",
         "fichier","photo","image","musique","gps","wifi","bluetooth","telephone","appareil",
-        "blague","bonjour","salut","merci","meteo","date","heure","temps","batterie","stockage"
+        "blague","bonjour","salut","merci","meteo","date","heure","temps","batterie","stockage","signifie","signification","definition","sens","mot","expression","est-ce"
     )
 
     private val scientific = setOf(
@@ -97,7 +97,8 @@ object OfflinePhraseInterpreter {
         }
         val recognized = kept.count { token ->
             val bare = token.trim('.', ',', ';', ':', '?', '!')
-            bare in scientific || bare in units || FrenchKnowledge.knows(bare) || bare.any { it.isDigit() } ||
+            bare in scientific || bare in units || FrenchEngine.canonicalWord(bare) != null ||
+                FrenchKnowledge.knows(bare) || bare.any { it.isDigit() } ||
                 bare in setOf("ouvre","ouvrir","allume","allumer","eteins","eteindre","coupe","regle","lance",
                     "ecris","redige","ajoute","enregistre","note","notes","prends","lis","lire","montre",
                     "affiche","cherche","appelle","envoie","rappelle","calcule","explique","lampe","flash",
@@ -106,7 +107,7 @@ object OfflinePhraseInterpreter {
                     "fichier","photo","image","musique","gps","wifi","bluetooth","telephone","batterie",
                     "stockage","blague","bonjour","salut","merci","meteo","date","heure")
         }
-        if (kept.size >= 2 && recognized >= 2 && kept.size < tokens.size) {
+        if (kept.size >= 2 && recognized >= 1 && kept.size < tokens.size) {
             result.add(kept.joinToString(" "))
         }
         return result.toList()
