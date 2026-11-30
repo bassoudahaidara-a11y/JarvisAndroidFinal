@@ -92,7 +92,7 @@ object FrenchCommandLanguage {
             .replace(Regex("^combien font\\s+"), "calcule ")
             .replace(Regex("^combien fait\\s+"), "calcule ")
             .replace(Regex("^donne moi l'heure\\??$"), "quelle heure est il")
-            .replace(Regex("^donne moi la date(?: d aujourd hui)?\\??$"), "quelle date")
+            .replace(Regex("^donne moi la date(?: d.?aujourd.?hui)?\\??$"), "quelle date")
             .replace(Regex("^quelle date sommes nous\\??$"), "quelle date")
             .replace(Regex("^nous sommes quel jour\\??$"), "quel jour sommes nous")
 
