@@ -13,7 +13,7 @@ import kotlin.random.Random
 
 /** Cerveau local : comprend le français courant sans internet ni clé (téléphone, heure, date, calculs, notes, SMS, rappels, conversions…). */
 object LocalBrain {
-    private val wakeRe = Regex("""(?i)(?:\\b(?:hey|he|hé|hei|ok|okay|salut|dis|ohé)\\s+)?\\bbassouda\\b[\\s,.!?:;-]*(.*)""",
+    private val wakeRe = Regex("""(?i)(?:\b(?:hey|he|hé|hei|ok|okay|salut|dis|ohé)\s+)?\bbassouda\b[\s,.!?:;-]*(.*)""",
         RegexOption.DOT_MATCHES_ALL)
 
     /** « Hey Bassouda, quelle heure est-il ? » -> « quelle heure est-il ? » ; null si le mot d'éveil n'est pas là. */
