@@ -214,13 +214,13 @@ object LocalBrain {
             return run("note_list")
         }
         val notePatterns = listOf(
-            Regex("""^(?:s'il te plait\\s+)?(?:ecris|écris|redige|rédige|mets|ajoute|enregistre)\\s+(?:(?:aussi|ça|ca|cela|ceci)\\s+)?(?:dans|sur)\\s+(?:une|un|la|ma|mon)\\s+note(?:\\s+(?:que|sur))?\\s*[:,-]?\\s*(.+)$""", RegexOption.IGNORE_CASE),
-            Regex("""^(?:prends?\\s+en\\s+note|note(?:\\s+que)?)\\s*[:,-]?\\s*(.+)$""", RegexOption.IGNORE_CASE),
-            Regex("""^(?:ecris|écris|redige|rédige|ajoute|enregistre)\\s+(?:une\\s+)?note(?:\\s+(?:que|sur))?\\s*[:,-]?\\s*(.+)$""", RegexOption.IGNORE_CASE),
-            Regex("""^(?:ajoute|enregistre)\\s+(.+?)\\s+(?:a|à|dans)\\s+(?:mes|une|la)\\s+notes?$""", RegexOption.IGNORE_CASE)
+            Regex("""^(?:s'il te plait\s+)?(?:ecris|écris|redige|rédige|mets|ajoute|enregistre)\s+(?:(?:aussi|ça|ca|cela|ceci)\s+)?(?:dans|sur)\s+(?:une|un|la|ma|mon|mes)\s+notes?(?:\s+(?:que|sur))?\s*[:,-]?\s*(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:prends?\s+en\s+note|note(?:\s+que)?)\s*[:,-]?\s*(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:ecris|écris|redige|rédige|ajoute|enregistre)\s+(?:une\s+)?note(?:\s+(?:que|sur))?\s*[:,-]?\s*(.+)$""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:ajoute|enregistre)\s+(.+?)\s+(?:a|à|dans)\s+(?:mes|une|la)\s+notes?$""", RegexOption.IGNORE_CASE)
         )
         val noteText = notePatterns.firstNotNullOfOrNull { it.find(spoken.trim())?.groupValues?.get(1)?.trim() }
-            ?.replace(Regex("""^(?:que\\s+|[:,-]\\s*)""", RegexOption.IGNORE_CASE), "")
+            ?.replace(Regex("""^(?:que\s+|[:,-]\s*)""", RegexOption.IGNORE_CASE), "")
         if (!noteText.isNullOrBlank()) {
             return done(run("note_add", "text" to noteText), "Note enregistrée dans les notes de Bassouda.")
         }
