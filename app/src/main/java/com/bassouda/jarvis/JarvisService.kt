@@ -71,6 +71,7 @@ class JarvisService : Service() {
     private var voiceMode = false
     private var convActive = false
     private var speechStarted = false
+    private var lastMicUiUpdate = 0L
     private var speaking = false
     private var awaitingConfirm = false
     private var confirmCb: ((Boolean) -> Unit)? = null
@@ -259,11 +260,42 @@ class JarvisService : Service() {
     fun reloadSettings() { handler.post { buildBrain(); applySettings() } }
 
     fun diagnose() {
-        val c = client
-        Thread {
-            if (c == null || !isOnline()) Bus.post(Ev.Msg("Test impossible : il faut une clé Groq et internet.", false))
-            else { Bus.thinking = true; Bus.state(); c.diagnose { Bus.post(Ev.Msg(it, false)) }; Bus.thinking = false; Bus.state() }
-        }.start()
+        handler.post {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val micGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            val recognizerAvailable = SpeechRecognizer.isRecognitionAvailable(this)
+            val mediaMax = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            val mediaNow = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            val micAge = if (Bus.micLastAt > 0L)
+                android.os.SystemClock.elapsedRealtime() - Bus.micLastAt else Long.MAX_VALUE
+            val micDetail = when {
+                !micGranted -> "Permission refusée"
+                !recognizerAvailable -> "Service de reconnaissance indisponible"
+                micAge < 5000L -> "${Bus.micStatus} (${"%.1f".format(Locale.FRANCE, Bus.micRmsDb)} dB indicatifs)"
+                else -> "Permission accordée ; en attente d'une parole pour mesurer le signal"
+            }
+            val report = buildString {
+                append("DIAGNOSTIC DE BASSOUDA\n")
+                append("Microphone : ").append(micDetail).append("\n")
+                append("Reconnaissance française : ").append(if (recognizerAvailable) "disponible" else "indisponible").append("\n")
+                append("Permission micro : ").append(if (micGranted) "accordée" else "refusée").append("\n")
+                append("Synthèse vocale française : ").append(if (ttsReady) "prête" else if (ttsUnavailable) "indisponible" else "initialisation en cours").append("\n")
+                append("Volume média : ").append(mediaNow).append("/").append(mediaMax).append("\n")
+                append("Volume vocal Bassouda : ").append((prefs.getFloat("tts_volume", 1f) * 100).toInt()).append("%\n")
+                append("Amplification audio : ").append(if (voiceEnhancer != null) "active" else "sera vérifiée à la lecture").append("\n")
+                append("Écoute active : ").append(if (Bus.listening || Bus.standby || voiceMode) "oui" else "non")
+            }
+            Bus.post(Ev.Msg(report, false))
+            val c = client
+            if (c != null && isOnline()) {
+                Bus.thinking = true
+                Bus.state()
+                Thread {
+                    c.diagnose { Bus.post(Ev.Msg(it, false)) }
+                    handler.post { Bus.thinking = false; Bus.state() }
+                }.start()
+            }
+        }
     }
 
     /** Toucher l'orbe dans l'app : mode vocal permanent (on parle sans dire Bassouda), ou retour à la veille. */
@@ -307,18 +339,46 @@ class JarvisService : Service() {
                 speechStarted = false
                 scheduleConversationTimeout()
             }
+            Bus.micStatus = when (e) {
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Permission microphone refusée"
+                SpeechRecognizer.ERROR_AUDIO -> "Erreur du système audio"
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Micro occupé, nouvelle tentative"
+                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER ->
+                    "Reconnaissance vocale indisponible (réseau Android)"
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Aucune parole reconnue"
+                else -> "Écoute relancée après une erreur ($e)"
+            }
+            Bus.state()
             val slow = e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER ||
                 e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS
             scheduleRestart(if (slow) 4000 else if (e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200 else 350)
         }
-        override fun onReadyForSpeech(p: Bundle?) { Bus.listening = isAwaiting(); Bus.state() }
+        override fun onReadyForSpeech(p: Bundle?) {
+            Bus.micStatus = "Microphone actif"
+            Bus.listening = isAwaiting()
+            Bus.state()
+        }
         override fun onBeginningOfSpeech() {
             if (isAwaiting()) {
                 speechStarted = true
                 cancelConversationTimeout()
             }
         }
-        override fun onRmsChanged(v: Float) {}
+        override fun onRmsChanged(v: Float) {
+            if (!v.isFinite()) return
+            Bus.micRmsDb = v
+            Bus.micLastAt = android.os.SystemClock.elapsedRealtime()
+            Bus.micStatus = when {
+                v < 1.5f -> "Signal faible"
+                v < 6.0f -> "Signal moyen"
+                else -> "Signal bien capté"
+            }
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastMicUiUpdate >= 500L) {
+                lastMicUiUpdate = now
+                Bus.state()
+            }
+        }
         override fun onBufferReceived(b: ByteArray?) {}
         override fun onEndOfSpeech() {}
         override fun onPartialResults(b: Bundle?) {
@@ -338,8 +398,18 @@ class JarvisService : Service() {
                 scheduleRestart(500); return
             } else speaking = false
         }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { scheduleRestart(5000); return }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) { scheduleRestart(8000); return }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            Bus.micStatus = "Autorisation du microphone manquante"
+            Bus.state()
+            scheduleRestart(5000)
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Bus.micStatus = "Reconnaissance vocale indisponible sur cet appareil"
+            Bus.state()
+            scheduleRestart(8000)
+            return
+        }
         if (stt == null) stt = SpeechRecognizer.createSpeechRecognizer(this).also { it.setRecognitionListener(rl) }
         Bus.listening = isAwaiting(); Bus.state()
         try { stt?.startListening(recIntent) } catch (e: Exception) { scheduleRestart(1500) }
