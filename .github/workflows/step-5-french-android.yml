@@ -1,3 +1,4 @@
+# Rebuild after speech-volume controls were added.
 name: Stage 5 French Android build
 
 on:
