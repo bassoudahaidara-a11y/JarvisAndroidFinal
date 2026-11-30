@@ -338,9 +338,9 @@ class JarvisService : Service() {
         }
         val rest = LocalBrain.afterWake(t)
         if (rest != null && rest.isBlank()) { wake(); return }                       // « Bassouda » seul
-        if (isAwaiting()) { misses = 0; submit(if (!rest.isNullOrBlank()) rest else t); return }
+        if (isAwaiting()) { submit(if (!rest.isNullOrBlank()) rest else t); return }
         if (rest == null) return                                                     // veille : sans « Bassouda », on ignore
-        convActive = true; misses = 0                                                // « Bassouda + demande » : suite possible sans répéter
+        convActive = true                                                           // « Bassouda + demande » : suite possible sans répéter
         submit(rest)
     }
 
