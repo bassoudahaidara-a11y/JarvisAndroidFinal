@@ -91,7 +91,7 @@ class JarvisService : Service() {
     private fun scheduleConversationTimeout() {
         cancelConversationTimeout()
         if (running && convActive && !voiceMode && !awaitingConfirm && !speaking) {
-            handler.postDelayed(conversationTimeout, 6000L)
+            handler.postDelayed(conversationTimeout, 3000L)
         }
     }
     private val fenceRe = Regex("```([A-Za-z0-9+#_.-]*)[ \\t]*\\r?\\n(.*?)```", RegexOption.DOT_MATCHES_ALL)
