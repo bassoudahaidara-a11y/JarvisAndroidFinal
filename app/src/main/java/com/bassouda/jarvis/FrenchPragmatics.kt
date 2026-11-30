@@ -163,19 +163,8 @@ object FrenchPragmatics {
             }
         }
 
-        val a = analyze(raw)
-        if (a.isIndirectRequest) {
-            val target = when {
-                Regex("\\b(j'aimerais que|je voudrais que|je souhaite que|je veux que)\\b").containsMatchIn(n) ->
-                    n.substringAfter(Regex("j'aimerais que|je voudrais que|je souhaite que|je veux que").find(n)?.value.orEmpty()).trim()
-                else -> n
-            }
-            if (target.isNotBlank()) {
-                return "J'interprète cette formulation comme une demande polie ou indirecte.\n" +
-                    "Action demandée probable : « $target ».\n" +
-                    "Je dois comprendre l'intention de la phrase, pas seulement chercher un ordre écrit à l'impératif."
-            }
-        }
+        // Les demandes indirectes sont transmises au routeur d'actions de LocalBrain.
+        // Cette couche ne doit pas répondre à la place d'une action demandée.
 
         if (Regex("\\b(que veut dire|que signifie)\\b.*\\b(avoir l'air|donner l'air)\\b").containsMatchIn(n)) {
             return "« Avoir l'air » signifie « sembler » ou « paraître ». Exemple : « Il a l'air fatigué » signifie « Il semble fatigué ». « Donner l'air de » signifie « donner l'impression de »."
