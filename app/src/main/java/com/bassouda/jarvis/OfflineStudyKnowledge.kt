@@ -13,7 +13,7 @@ object OfflineStudyKnowledge {
         Normalizer.normalize(raw.lowercase(Locale.ROOT), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
             .replace('’', '\'')
-            .replace('\\'', ' ')
+            .replace("'", " ")
             .replace('-', ' ')
             .replace(Regex("[^a-z0-9²³.+*/= ]"), " ")
             .replace(Regex("\\s+"), " ")
