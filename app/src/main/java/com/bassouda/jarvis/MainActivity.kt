@@ -87,7 +87,8 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         Bus.uiVisible = false; Bus.ui = null; Bus.onState = null; Bus.confirmUi = null; Bus.permUi = null
-        if (!prefs.getBoolean("bg_enabled", true)) JarvisService.stop(this)
+        prefs.edit().putBoolean("ui_voice_enabled", false).apply()
+        if (!prefs.getBoolean("bg_enabled", false)) JarvisService.stop(this)
         super.onStop()
     }
 
@@ -98,8 +99,11 @@ class MainActivity : Activity() {
     }
 
     private fun ensureService() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+        val shouldListen = screen == 1 || prefs.getBoolean("bg_enabled", false)
+        if (shouldListen && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             try { JarvisService.start(this) } catch (e: Exception) { }
+        } else {
+            JarvisService.stop(this)
         }
     }
 
@@ -257,13 +261,15 @@ class MainActivity : Activity() {
         return settingRow(title, desc, on, "OFF", "✔ ON") {
             prefs.edit().putBoolean(key, !on).apply()
             JarvisService.instance?.reloadSettings()
-            if (key == "bg_enabled" && !on) ensureService()
+            ensureService()
             showSettings()
         }
     }
 
     private fun showSettings() {
         screen = 2
+        prefs.edit().putBoolean("ui_voice_enabled", false).apply()
+        ensureService()
         val r = root()
         r.addView(HudHeaderView(this), LinearLayout.LayoutParams(-1, dp(96)))
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(20)) }
@@ -271,7 +277,7 @@ class MainActivity : Activity() {
             text = "RÉGLAGES"; setTextColor(CYAN); textSize = 15f; letterSpacing = 0.2f; typeface = Typeface.MONOSPACE; setPadding(dp(6), 0, 0, dp(2))
         })
         box.addView(TextView(this).apply {
-            text = "Activez ce qui est en orange pour que Bassouda réponde partout, même application fermée ou écran verrouillé."
+            text = "L'écoute dans l'application est disponible sur l'écran principal. L'écoute hors de l'application est facultative et se coupe lorsque l'écran s'éteint."
             setTextColor(Color.argb(200, 170, 205, 210)); textSize = 12f; setPadding(dp(6), 0, dp(6), dp(10))
         })
         box.addView(settingRow("Micro", "Pour vous entendre", granted(Manifest.permission.RECORD_AUDIO), "ACTIVER") { reqPerms(Manifest.permission.RECORD_AUDIO) })
@@ -298,8 +304,8 @@ class MainActivity : Activity() {
         box.addView(settingRow("Modifier les réglages système", "Luminosité", Settings.System.canWrite(this), "ACTIVER") {
             launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
         })
-        box.addView(toggleRow("Écoute en arrière-plan", "Continue quand vous quittez l'app", "bg_enabled", true))
-        box.addView(toggleRow("Écouter écran éteint", "Garde le processeur éveillé (consomme plus de batterie)", "wakelock", true))
+        box.addView(toggleRow("Écoute en arrière-plan", "Permet de dire « Jarvis » ou « Bassouda » hors de l'app. Android affiche le voyant micro pendant l'écoute.", "bg_enabled", false))
+        box.addView(toggleRow("Maintenir le processeur actif", "Option avancée ; l'écoute est suspendue lorsque l'écran s'éteint.", "wakelock", false))
         box.addView(toggleRow("Couper les bips du micro", "Coupe aussi les sons de notification pendant l'écoute", "mute_beeps", true))
 
         val rate = prefs.getFloat("tts_rate", 1.0f)
@@ -360,6 +366,8 @@ class MainActivity : Activity() {
     // ---------- Écran principal ----------
     private fun showMain() {
         screen = 1
+        prefs.edit().putBoolean("ui_voice_enabled", true).apply()
+        ensureService()
         val r = root()
         r.addView(HudHeaderView(this), LinearLayout.LayoutParams(-1, dp(96)))
         mode = TextView(this).apply {
