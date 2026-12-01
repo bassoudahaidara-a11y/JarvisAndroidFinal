@@ -53,6 +53,16 @@ object FrenchCommandLanguage {
         "prendre" to "prends", "prennes" to "prends"
     )
 
+    /** Reconnaît plusieurs façons naturelles de demander l'heure, y compris les erreurs orales courantes. */
+    fun isTimeQuestion(raw: String): Boolean {
+        val s = norm(raw)
+        return Regex("""\\b(quelle|quel)\\s+heure\\b""").containsMatchIn(s) ||
+            Regex("""\\b(il|elle|on|ca|c)\\s+(fait|est)\\s+(quelle|quel)\\s+heure\\b""").containsMatchIn(s) ||
+            Regex("""\\bheure\\s+(actuelle|qu il est|il est)\\b""").containsMatchIn(s) ||
+            Regex("""\\b(tu as|t as|as tu|avez vous|vous avez)\\s+l heure\\b""").containsMatchIn(s) ||
+            Regex("""\\b(l heure qu il est|donne moi l heure|dis moi l heure|c est quelle heure)\\b""").containsMatchIn(s)
+    }
+
     /** Retourne une formulation simplifiée sans effacer une négation explicite. */
     fun toCommand(raw: String): String {
         var s = norm(raw)
@@ -83,6 +93,9 @@ object FrenchCommandLanguage {
         }
 
         // Formulations très fréquentes, sans changer le sens de la demande.
+        // Canonicaliser les demandes d'heure avant le traitement local.
+        if (isTimeQuestion(s)) s = "quelle heure est il"
+
         s = s.replace(Regex("^dis moi quelle heure il est$"), "quelle heure est il")
             .replace(Regex("^dis moi l'heure$"), "quelle heure est il")
             .replace(Regex("^on est quel jour\\??$"), "quel jour sommes nous")
