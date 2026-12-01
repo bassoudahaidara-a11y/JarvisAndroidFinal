@@ -72,6 +72,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         Bus.uiVisible = true
+        prefs.edit().putBoolean("ui_voice_enabled", screen == 1).apply()
         Bus.ui = { ev -> runOnUiThread { if (screen == 1) render(ev, false) } }
         Bus.onState = { runOnUiThread { applyState() } }
         Bus.confirmUi = { confirmAction(it) }
@@ -306,7 +307,11 @@ class MainActivity : Activity() {
         })
         box.addView(toggleRow("Écoute en arrière-plan", "Permet de dire « Jarvis » ou « Bassouda » hors de l'app. Android affiche le voyant micro pendant l'écoute.", "bg_enabled", false))
         box.addView(toggleRow("Maintenir le processeur actif", "Option avancée ; l'écoute est suspendue lorsque l'écran s'éteint.", "wakelock", false))
-        box.addView(toggleRow("Couper les bips du micro", "Coupe aussi les sons de notification pendant l'écoute", "mute_beeps", true))
+        box.addView(TextView(this).apply {
+            text = "Les sons et notifications normaux du téléphone restent inchangés."
+            setTextColor(Color.argb(165, 170, 205, 210)); textSize = 11f
+            setPadding(dp(8), dp(4), dp(8), dp(8))
+        })
 
         val rate = prefs.getFloat("tts_rate", 1.0f)
         box.addView(TextView(this).apply {
