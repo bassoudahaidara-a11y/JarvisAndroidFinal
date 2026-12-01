@@ -12,7 +12,8 @@ class FrenchCommandLanguageTest {
             "Il est quelle heure ?",
             "Quelle heure il est ?",
             "Tu as l'heure ?",
-            "Donne-moi l'heure"
+            "Donne-moi l'heure",
+            "Est-ce que tu peux me dire l'heure ?"
         )
         phrases.forEach { phrase ->
             assertTrue("Phrase non reconnue : $phrase", FrenchCommandLanguage.isTimeQuestion(phrase))
