@@ -51,8 +51,8 @@ object LocalBrain {
     fun quickDevice(raw: String, t: DeviceTools): String? {
         val body = afterWake(raw)?.takeIf { it.isNotBlank() } ?: raw
         val s = norm(FrenchCommandLanguage.toCommand(body))
-        val asksTime = Regex("""\b(quelle heure|heure qu il est|il fait quelle heure|heure actuelle)\b""").containsMatchIn(s) ||
-            s.contains("l'heure") || s.contains("quelle est l'heure") || s.contains("la date")
+        val asksTime = FrenchCommandLanguage.isTimeQuestion(s) ||
+            s.contains("la date") || s.contains("quelle date")
         val asksDate = Regex("""\b(quel jour|quelle date|on est quel jour|on est le combien|date d aujourd hui)\b""").containsMatchIn(s)
         if (!asksTime && !asksDate) return null
         return handleSingle(body, t, online = true)
@@ -219,7 +219,8 @@ object LocalBrain {
         if (short && has("ou suis", "ma position", "localise moi", "localise-moi")) return run("get_location")
 
         // --- Heure et date (seulement si la phrase ne parle de rien d'autre) ---
-        val askTime = has("quelle heure", "quel heure", "l'heure", "heure est", "heure actuelle", "heure qu'il est", "il fait quelle heure")
+        val askTime = FrenchCommandLanguage.isTimeQuestion(s) ||
+            has("quelle heure", "quel heure", "l'heure", "heure est", "heure actuelle", "heure qu'il est", "il fait quelle heure")
         val askDate = has("quel jour", "la date", "quelle date", "on est le combien", "on est quel jour", "jour sommes", "jour on est", "le jour", "date d'aujourd'hui")
         if (askTime && words <= 9) {
             zones.entries.firstOrNull { Regex("\\b${it.key}\\b").containsMatchIn(s) }?.let { z ->
