@@ -1,6 +1,7 @@
 package com.bassouda.jarvis
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -94,7 +95,7 @@ class JarvisService : Service() {
                     Bus.state()
                     releaseWakeLock()
                 }
-                Intent.ACTION_SCREEN_ON -> handler.post {
+                Intent.ACTION_USER_PRESENT -> handler.post {
                     if (isListeningAllowed()) {
                         applySettings()
                         startRecognizer()
@@ -106,6 +107,9 @@ class JarvisService : Service() {
 
     private fun isScreenInteractive(): Boolean =
         (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+
+    private fun isDeviceUnlocked(): Boolean =
+        !(getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
 
     private fun isListeningAllowed(): Boolean =
         prefs.getBoolean("bg_enabled", false) ||
@@ -151,8 +155,8 @@ class JarvisService : Service() {
         running = true
         try {
             registerReceiver(screenReceiver, IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_USER_PRESENT)
             }, Context.RECEIVER_NOT_EXPORTED)
         } catch (_: Exception) { }
         overlay = SiriOverlay(this) { handler.post { stopSpeaking() } }
@@ -217,7 +221,7 @@ class JarvisService : Service() {
         buildBrain()
         applySettings()
         Bus.standby = true; Bus.state()
-        if (isListeningAllowed() && isScreenInteractive()) handler.post { startRecognizer() }
+        if (isListeningAllowed() && isScreenInteractive() && isDeviceUnlocked()) handler.post { startRecognizer() }
         else if (!isListeningAllowed()) stopSelf()
     }
 
@@ -225,7 +229,7 @@ class JarvisService : Service() {
         if (!running) return START_NOT_STICKY
         when (intent?.action) {
             ACTION_STOP -> stopSelf()
-            ACTION_RELOAD -> { buildBrain(); applySettings(); if (isListeningAllowed() && isScreenInteractive()) startRecognizer() }
+            ACTION_RELOAD -> { buildBrain(); applySettings(); if (isListeningAllowed() && isScreenInteractive() && isDeviceUnlocked()) startRecognizer() }
         }
         if (!isListeningAllowed()) { stopSelf(); return START_NOT_STICKY }
         return START_STICKY
@@ -243,8 +247,7 @@ class JarvisService : Service() {
         try { voiceEnhancer?.release() } catch (_: Exception) { }
         voiceEnhancer = null
         overlay?.hide()
-        muteBeeps(false)
-        wakeLock?.let { if (it.isHeld) it.release() }
+        releaseWakeLock()
         Bus.standby = false; Bus.listening = false; Bus.speaking = false; Bus.thinking = false; Bus.voiceMode = false
         Bus.state()
         super.onDestroy()
@@ -281,14 +284,13 @@ class JarvisService : Service() {
     }
 
     private fun applySettings() {
-        val want = prefs.getBoolean("wakelock", false) && isScreenInteractive() && isListeningAllowed()
+        val want = prefs.getBoolean("wakelock", false) && isScreenInteractive() && isDeviceUnlocked() && isListeningAllowed()
         if (want && wakeLock == null) {
             val wl = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jarvis:listen")
             wl.acquire()
             wakeLock = wl
         }
         if (!want) releaseWakeLock()
-        muteBeeps(prefs.getBoolean("mute_beeps", true))
     }
 
     private fun muteBeeps(on: Boolean) {
@@ -468,7 +470,7 @@ class JarvisService : Service() {
     private fun scheduleRestart(ms: Int) { handler.removeCallbacks(restart); handler.postDelayed(restart, ms.toLong()) }
 
     private fun startRecognizer() {
-        if (!running || !isListeningAllowed() || !isScreenInteractive()) {
+        if (!running || !isListeningAllowed() || !isScreenInteractive() || !isDeviceUnlocked()) {
             Bus.listening = false
             Bus.state()
             return
