@@ -51,7 +51,7 @@ object OfflineStudyKnowledge {
     )
 
     private val askPattern = Regex(
-        """\b(c est quoi|c est quoi la|qu est ce que|qu est ce qu|que signifie|que veut dire|definition de|definis|explique moi|explique|donne moi le sens de|a quoi sert)\b"""
+        """\b(c est quoi|c est quoi la|qu est ce que|qu est ce qu|que signifie|que veut dire|definition de|definis|explique moi|explique|explique la|explique le|quelle est|quel est|parle moi de|donne moi le sens de|a quoi sert)\b"""
     )
 
     fun solve(raw: String): String? {
