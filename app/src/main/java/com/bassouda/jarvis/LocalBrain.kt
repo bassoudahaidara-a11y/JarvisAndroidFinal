@@ -142,12 +142,18 @@ object LocalBrain {
         return m.groupValues[1].filter { it.isDigit() || it == '+' }
     }
 
-    /** Essaie d'abord la phrase entière, puis une version filtrée des mots reconnus. */
+    /** La phrase filtrée ne peut fournir que des réponses scolaires, jamais lancer une action du téléphone. */
     fun handle(raw: String, t: DeviceTools, online: Boolean = false): String? {
         handleSingle(raw, t, online)?.let { return it }
         for (candidate in OfflinePhraseInterpreter.candidates(raw).drop(1)) {
             if (normalize(candidate) == normalize(raw)) continue
-            handleSingle(candidate, t, online)?.let { return it }
+            if (!OfflinePhraseInterpreter.hasStudySignal(candidate)) continue
+            BiologyEngine.solve(candidate)?.let { return it }
+            ChemistryEngine.solve(candidate)?.let { return addStudyExplanation(it, "chimie") }
+            PhysicsEngine.solve(candidate)?.let { return addStudyExplanation(it, "physique") }
+            MathEngine.solve(candidate)?.let { return addStudyExplanation(it, "mathématiques") }
+            OfflineStudyKnowledge.solve(candidate)?.let { return it }
+            FrenchEngine.solve(candidate)?.let { return it }
         }
         return null
     }
