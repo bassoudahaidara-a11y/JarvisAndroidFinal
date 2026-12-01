@@ -13,15 +13,15 @@ object FrenchCommandLanguage {
             .replace(Regex("\\p{Mn}+"), "")
             .replace('’', '\'')
             .replace('-', ' ')
-            .replace(Regex("\\s+"), " ")
+            .replace(Regex("\s+"), " ")
             .trim()
 
     private val politeStarts = listOf(
-        Regex("^(?:est ce que )?tu peux(?: me)?\\s+"),
-        Regex("^(?:est ce que )?tu pourrais(?: me)?\\s+"),
-        Regex("^(?:peux tu|pourrais tu|voudrais tu)\\s+"),
+        Regex("^(?:est ce que )?tu peux(?: me)?\s+"),
+        Regex("^(?:est ce que )?tu pourrais(?: me)?\s+"),
+        Regex("^(?:peux tu|pourrais tu|voudrais tu)\s+"),
         Regex("^(?:s'il te plait|s'il vous plait|stp|svp)[, ]+"),
-        Regex("^(?:jarvis[, ]+)?(?:j'aimerais que tu|je voudrais que tu|je souhaite que tu|je veux que tu)(?: me)?\\s+")
+        Regex("^(?:jarvis[, ]+)?(?:j'aimerais que tu|je voudrais que tu|je souhaite que tu|je veux que tu)(?: me)?\s+")
     )
 
     private val verbForms = mapOf(
@@ -55,12 +55,12 @@ object FrenchCommandLanguage {
 
     /** Reconnaît plusieurs façons naturelles de demander l'heure, y compris les erreurs orales courantes. */
     fun isTimeQuestion(raw: String): Boolean {
-        val s = norm(raw)
-        return Regex("""\\b(quelle|quel)\\s+heure\\b""").containsMatchIn(s) ||
-            Regex("""\\b(il|elle|on|ca|c)\\s+(fait|est)\\s+(quelle|quel)\\s+heure\\b""").containsMatchIn(s) ||
-            Regex("""\\bheure\\s+(actuelle|qu il est|il est)\\b""").containsMatchIn(s) ||
-            Regex("""\\b(tu as|t as|as tu|avez vous|vous avez)\\s+l heure\\b""").containsMatchIn(s) ||
-            Regex("""\\b(l heure qu il est|donne moi l heure|dis moi l heure|c est quelle heure)\\b""").containsMatchIn(s)
+        val s = norm(raw).replace("'", " ")
+        return Regex("""\b(quelle|quel)\s+heure\b""").containsMatchIn(s) ||
+            Regex("""\b(il|elle|on|ca|c)\s+(fait|est)\s+(quelle|quel)\s+heure\b""").containsMatchIn(s) ||
+            Regex("""\bheure\s+(actuelle|qu il est|il est)\b""").containsMatchIn(s) ||
+            Regex("""\b(tu as|t as|as tu|avez vous|vous avez)\s+l heure\b""").containsMatchIn(s) ||
+            Regex("""\b(l heure qu il est|donne moi l heure|dis moi l heure|c est quelle heure)\b""").containsMatchIn(s)
     }
 
     /** Retourne une formulation simplifiée sans effacer une négation explicite. */
@@ -85,7 +85,7 @@ object FrenchCommandLanguage {
 
         // « j'aimerais que tu allumes… » -> « allume… ».
         if (stripped) {
-            val first = Regex("^([a-z]+)(?=\\s|$)").find(s)?.groupValues?.get(1)
+            val first = Regex("^([a-z]+)(?=\s|$)").find(s)?.groupValues?.get(1)
             if (first != null) {
                 val replacement = verbForms[first]
                 if (replacement != null) s = replacement + s.drop(first.length)
@@ -100,10 +100,10 @@ object FrenchCommandLanguage {
             .replace(Regex("^dis moi l'heure$"), "quelle heure est il")
             .replace(Regex("^on est quel jour\\??$"), "quel jour sommes nous")
             .replace(Regex("^quelle est la date d'aujourd'hui\\??$"), "quelle date")
-            .replace(Regex("^fais moi le calcul de\\s+"), "calcule ")
-            .replace(Regex("^fais moi un calcul de\\s+"), "calcule ")
-            .replace(Regex("^combien font\\s+"), "calcule ")
-            .replace(Regex("^combien fait\\s+"), "calcule ")
+            .replace(Regex("^fais moi le calcul de\s+"), "calcule ")
+            .replace(Regex("^fais moi un calcul de\s+"), "calcule ")
+            .replace(Regex("^combien font\s+"), "calcule ")
+            .replace(Regex("^combien fait\s+"), "calcule ")
             .replace(Regex("^donne moi l'heure\\??$"), "quelle heure est il")
             .replace(Regex("^(?:donne moi|donne|dis moi) la date(?: d.?aujourd.?hui)?\\??$"), "quelle date")
             .replace(Regex("^quelle date sommes nous\\??$"), "quelle date")
