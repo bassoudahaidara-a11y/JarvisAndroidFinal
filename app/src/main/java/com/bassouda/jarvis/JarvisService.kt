@@ -231,7 +231,7 @@ class JarvisService : Service() {
         }
         tools = t
         val key = prefs.getString("groq_key", "") ?: ""
-        client = if (key.isBlank() || prefs.getBoolean("offline_only", false)) null
+        client = if (key.isBlank()) null
                  else LlmClient(key, t, prefs.getString("groq_model", null)) { m -> prefs.edit().putString("groq_model", m).apply() }
     }
 
