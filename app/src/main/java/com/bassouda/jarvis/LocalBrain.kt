@@ -52,7 +52,7 @@ object LocalBrain {
         val body = afterWake(raw)?.takeIf { it.isNotBlank() } ?: raw
         val s = norm(FrenchCommandLanguage.toCommand(body))
         val asksTime = Regex("""\b(quelle heure|heure qu il est|il fait quelle heure|heure actuelle)\b""").containsMatchIn(s) ||
-            s.contains("l'heure") || s.contains("quelle est l'heure")
+            s.contains("l'heure") || s.contains("quelle est l'heure") || s.contains("la date")
         val asksDate = Regex("""\b(quel jour|quelle date|on est quel jour|on est le combien|date d aujourd hui)\b""").containsMatchIn(s)
         if (!asksTime && !asksDate) return null
         return handleSingle(body, t, online = true)
@@ -219,7 +219,7 @@ object LocalBrain {
         if (short && has("ou suis", "ma position", "localise moi", "localise-moi")) return run("get_location")
 
         // --- Heure et date (seulement si la phrase ne parle de rien d'autre) ---
-        val askTime = has("quelle heure", "l'heure", "heure est", "heure actuelle", "heure qu'il est", "il fait quelle heure")
+        val askTime = has("quelle heure", "quel heure", "l'heure", "heure est", "heure actuelle", "heure qu'il est", "il fait quelle heure")
         val askDate = has("quel jour", "la date", "quelle date", "on est le combien", "on est quel jour", "jour sommes", "jour on est", "le jour", "date d'aujourd'hui")
         if (askTime && words <= 9) {
             zones.entries.firstOrNull { Regex("\\b${it.key}\\b").containsMatchIn(s) }?.let { z ->
@@ -229,7 +229,7 @@ object LocalBrain {
             }
         }
         if ((askTime || askDate) && words <= 9) {
-            val rest = s.replace(Regex("""\b(quelle|quel|quels|est|l'heure|heure|la|le|date|jour|il|fait|tu|peux|peut|dire|sais|connais|connait|sommes|on|aujourd'hui|d'aujourd'hui|actuellement|maintenant|et|dis|donne|moi|s'il|te|vous|plait|svp|stp|combien|dans|\d+|jours?|semaines?|mois|sera|serons|a|quoi|heures?)\b"""), " ")
+            val rest = s.replace(Regex("""\b(quelle|quel|quels|est|l'heure|heure|la|le|date|jour|il|fait|tu|peux|peut|dire|sais|connais|connait|sommes|c|on|aujourd'hui|d'aujourd'hui|actuellement|maintenant|et|dis|donne|moi|s'il|te|vous|plait|svp|stp|combien|dans|\d+|jours?|semaines?|mois|sera|serons|a|quoi|heures?)\b"""), " ")
                 .replace(Regex("[\\s?!.,'-]+"), " ").trim()
             if (rest.isBlank()) {
                 var d = LocalDateTime.now(); var prefix = "Nous sommes"
