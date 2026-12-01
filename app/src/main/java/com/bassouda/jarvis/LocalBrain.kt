@@ -47,6 +47,17 @@ object LocalBrain {
         return if (r.startsWith("Application «") || r.startsWith("Aucun contact") || r.startsWith("Je ne trouve pas")) null else r
     }
 
+    /** Les informations de l'horloge du téléphone restent locales, même avec Internet. */
+    fun quickDevice(raw: String, t: DeviceTools): String? {
+        val body = afterWake(raw)?.takeIf { it.isNotBlank() } ?: raw
+        val s = norm(FrenchCommandLanguage.toCommand(body))
+        val asksTime = Regex("""\\b(quelle heure|heure qu il est|il fait quelle heure|heure actuelle)\\b""").containsMatchIn(s) ||
+            s.contains("l'heure") || s.contains("quelle est l'heure")
+        val asksDate = Regex("""\\b(quel jour|quelle date|on est quel jour|on est le combien|date d aujourd hui)\\b""").containsMatchIn(s)
+        if (!asksTime && !asksDate) return null
+        return handleSingle(body, t, online = true)
+    }
+
     private val zones = mapOf("paris" to "Europe/Paris", "france" to "Europe/Paris", "londres" to "Europe/London", "new york" to "America/New_York",
         "tokyo" to "Asia/Tokyo", "dubai" to "Asia/Dubai", "bamako" to "Africa/Bamako", "mali" to "Africa/Bamako", "dakar" to "Africa/Dakar",
         "abidjan" to "Africa/Abidjan", "alger" to "Africa/Algiers", "casablanca" to "Africa/Casablanca", "maroc" to "Africa/Casablanca",
@@ -202,8 +213,8 @@ object LocalBrain {
         if (short && has("ou suis", "ma position", "localise moi", "localise-moi")) return run("get_location")
 
         // --- Heure et date (seulement si la phrase ne parle de rien d'autre) ---
-        val askTime = has("quelle heure", "l'heure", "heure est")
-        val askDate = has("quel jour", "la date", "quelle date", "on est le combien", "jour sommes", "jour on est", "le jour")
+        val askTime = has("quelle heure", "l'heure", "heure est", "heure actuelle", "heure qu'il est", "il fait quelle heure")
+        val askDate = has("quel jour", "la date", "quelle date", "on est le combien", "on est quel jour", "jour sommes", "jour on est", "le jour", "date d'aujourd'hui")
         if (askTime && words <= 9) {
             zones.entries.firstOrNull { Regex("\\b${it.key}\\b").containsMatchIn(s) }?.let { z ->
                 val d = ZonedDateTime.now(ZoneId.of(z.value))
@@ -212,7 +223,7 @@ object LocalBrain {
             }
         }
         if ((askTime || askDate) && words <= 9) {
-            val rest = s.replace(Regex("""\b(quelle|quel|quels|est|l'heure|heure|la|le|date|jour|il|sommes|nous|on|aujourd'hui|d'aujourd'hui|actuellement|maintenant|et|dis|donne|moi|s'il|te|vous|plait|svp|stp|combien|dans|\d+|jours?|semaines?|mois|sera|serons|a|quoi|heures?)\b"""), " ")
+            val rest = s.replace(Regex("""\b(quelle|quel|quels|est|l'heure|heure|la|le|date|jour|il|fait|tu|peux|peut|dire|sais|connais|connait|sommes|on|aujourd'hui|d'aujourd'hui|actuellement|maintenant|et|dis|donne|moi|s'il|te|vous|plait|svp|stp|combien|dans|\d+|jours?|semaines?|mois|sera|serons|a|quoi|heures?)\b"""), " ")
                 .replace(Regex("[\\s?!.,'-]+"), " ").trim()
             if (rest.isBlank()) {
                 var d = LocalDateTime.now(); var prefix = "Nous sommes"
