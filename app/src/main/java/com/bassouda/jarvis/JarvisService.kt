@@ -639,12 +639,20 @@ class JarvisService : Service() {
         val answer: String = when {
             bye -> "À bientôt."
             t == null -> LocalBrain.unknownReply(cmd)
-            else -> LocalBrain.quick(cmd, t) ?: run {
+            else -> {
                 val c = client
-                var a = if (c != null && isOnline()) c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
-                        else LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
-                if (a.startsWith("Erreur réseau")) a = LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
-                a
+                if (c != null && isOnline()) {
+                    // En ligne : chaque question générale ou scolaire va directement à Groq.
+                    // On ne laisse pas les règles locales de mots-clés intercepter les petites questions.
+                    val onlineAnswer = c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
+                    if (onlineAnswer.startsWith("Erreur réseau") || onlineAnswer.startsWith("Erreur Groq")) {
+                        // Secours local uniquement si le service distant échoue réellement.
+                        LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
+                    } else onlineAnswer
+                } else {
+                    // Hors ligne : seuls les moteurs embarqués répondent.
+                    LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
+                }
             }
         }
         Bus.thinking = false; Bus.state()
