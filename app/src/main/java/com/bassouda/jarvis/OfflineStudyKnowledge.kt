@@ -51,14 +51,14 @@ object OfflineStudyKnowledge {
     )
 
     private val askPattern = Regex(
-        """\\b(c est quoi|c est quoi la|qu est ce que|qu est ce qu|que signifie|que veut dire|definition de|definis|explique moi|explique|donne moi le sens de|a quoi sert)\\b"""
+        """\b(c est quoi|c est quoi la|qu est ce que|qu est ce qu|que signifie|que veut dire|definition de|definis|explique moi|explique|donne moi le sens de|a quoi sert)\b"""
     )
 
     fun solve(raw: String): String? {
         val n = norm(raw)
         if (n.isBlank()) return null
         val asksForConcept = askPattern.containsMatchIn(n) ||
-            Regex("""\\b(explique|definition|definis)\\b""").containsMatchIn(n)
+            Regex("""\b(explique|definition|definis)\b""").containsMatchIn(n)
         if (!asksForConcept) return null
 
         val lesson = lessons.firstOrNull { item ->
@@ -68,6 +68,6 @@ object OfflineStudyKnowledge {
             }
         } ?: return null
 
-        return lesson.answer + "\\n\\nJe peux aussi donner la formule, expliquer chaque grandeur et proposer un petit exemple."
+        return lesson.answer + "\n\nJe peux aussi donner la formule, expliquer chaque grandeur et proposer un petit exemple."
     }
 }
