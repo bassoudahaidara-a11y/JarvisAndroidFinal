@@ -89,7 +89,7 @@ object OfflinePhraseInterpreter {
     fun hasStudySignal(raw: String): Boolean {
         val n = normalize(raw)
         val tokens = n.split(Regex("\\s+")).filter { it.isNotBlank() }
-        return tokens.any { it in scientific || it in units || it in studySignals || it.any(Char::isDigit) } ||
+        return tokens.any { it in scientific || it in units || it in studySignals || it.any { ch -> ch.isDigit() } } ||
             Regex("""[+*/=×÷^]""").containsMatchIn(n)
     }
 
