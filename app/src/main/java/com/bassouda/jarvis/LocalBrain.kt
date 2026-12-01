@@ -51,9 +51,9 @@ object LocalBrain {
     fun quickDevice(raw: String, t: DeviceTools): String? {
         val body = afterWake(raw)?.takeIf { it.isNotBlank() } ?: raw
         val s = norm(FrenchCommandLanguage.toCommand(body))
-        val asksTime = Regex("""\\b(quelle heure|heure qu il est|il fait quelle heure|heure actuelle)\\b""").containsMatchIn(s) ||
+        val asksTime = Regex("""\b(quelle heure|heure qu il est|il fait quelle heure|heure actuelle)\b""").containsMatchIn(s) ||
             s.contains("l'heure") || s.contains("quelle est l'heure")
-        val asksDate = Regex("""\\b(quel jour|quelle date|on est quel jour|on est le combien|date d aujourd hui)\\b""").containsMatchIn(s)
+        val asksDate = Regex("""\b(quel jour|quelle date|on est quel jour|on est le combien|date d aujourd hui)\b""").containsMatchIn(s)
         if (!asksTime && !asksDate) return null
         return handleSingle(body, t, online = true)
     }
