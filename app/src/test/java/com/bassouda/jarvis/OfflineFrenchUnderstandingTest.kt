@@ -20,7 +20,7 @@ class OfflineFrenchUnderstandingTest {
 
     @Test fun unknownWordsCanBeRemovedOnlyForRecognizedStudyTopics() {
         val candidates = OfflinePhraseInterpreter.candidates(
-            "Explique-moi cette force zorbax quantique"
+            "Explique-moi cette force zorbax glarpt"
         )
         assertTrue(candidates.size >= 2)
         assertTrue(candidates.any { it.contains("force") })
