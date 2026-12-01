@@ -456,6 +456,7 @@ object FrenchEngine {
     fun solve(raw: String): String? {
         val n = norm(raw)
         if (n.isBlank()) return null
+        FrenchWritingCoach.solve(raw)?.let { return it }
         FrenchKnowledge.solve(raw)?.let { return it }
         FrenchPragmatics.solve(raw)?.let { return it }
         FrenchAdvancedTools.solve(raw)?.let { return it }
