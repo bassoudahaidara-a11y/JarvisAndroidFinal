@@ -13,7 +13,9 @@ object OfflineStudyKnowledge {
         Normalizer.normalize(raw.lowercase(Locale.ROOT), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
             .replace('’', '\'')
-            .replace(Regex("[^a-z0-9²³.+*/= -]"), " ")
+            .replace('\\'', ' ')
+            .replace('-', ' ')
+            .replace(Regex("[^a-z0-9²³.+*/= ]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
 
@@ -51,7 +53,7 @@ object OfflineStudyKnowledge {
     )
 
     private val askPattern = Regex(
-        """\b(c est quoi|c est quoi la|qu est ce que|qu est ce qu|que signifie|que veut dire|definition de|definis|explique moi|explique|explique la|explique le|quelle est|quel est|parle moi de|donne moi le sens de|a quoi sert)\b"""
+        """\b(c est quoi|c est quoi la|qu est ce que|qu est ce qu|que signifie|que veut dire|definition de|donne la definition de|donne moi la definition de|definis|definis moi|explique moi|explique|explique la|explique le|peux tu m expliquer|parle moi de|quelle est|quel est|qu est ce qui se passe avec|donne moi le sens de|a quoi sert)\b"""
     )
 
     fun solve(raw: String): String? {
