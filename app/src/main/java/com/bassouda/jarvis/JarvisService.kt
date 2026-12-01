@@ -97,6 +97,7 @@ class JarvisService : Service() {
                 }
                 Intent.ACTION_USER_PRESENT -> handler.post {
                     if (isListeningAllowed()) {
+                        Bus.standby = true
                         applySettings()
                         startRecognizer()
                     }
