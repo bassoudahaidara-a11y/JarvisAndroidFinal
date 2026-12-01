@@ -104,8 +104,7 @@ object FrenchWritingCoach {
         if (!Regex("""\b(phrase|texte|orthographe|grammaire|faute|fautes)\b""").containsMatchIn(normalized) &&
             !normalized.startsWith("corrige:") && !normalized.startsWith("corrige ")) return null
 
-        val source = extractText(raw) ?: return
-            "Envoie la phrase à corriger après deux-points. Exemple : « Corrige cette phrase : sa va bien »."
+        val source = extractText(raw) ?: return "Envoie la phrase à corriger après deux-points. Exemple : « Corrige cette phrase : sa va bien »."
         val (fixed, explanations) = correct(source)
         if (explanations.isEmpty()) {
             return "Je n'ai pas repéré de faute parmi les règles que je vérifie. Cela ne garantit pas que toute la phrase soit parfaite : certains accords et homophones dépendent du contexte."
