@@ -265,7 +265,10 @@ object LocalBrain {
             MathEngine.solve(candidate)?.let { return addStudyExplanation(it, "mathématiques") }
         }
 
-        // Le moteur français complète les quatre moteurs : grammaire, vocabulaire,
+        // Questions courtes de notions : réponses pédagogiques préchargées, sans Internet.
+        OfflineStudyKnowledge.solve(s0)?.let { return it }
+
+        // Le moteur français complète les moteurs scientifiques : grammaire, vocabulaire,
         // consignes, compréhension d'énoncés et expression écrite.
         FrenchEngine.solve(s0)?.let { return it }
 
