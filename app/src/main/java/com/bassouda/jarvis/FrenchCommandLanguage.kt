@@ -60,7 +60,7 @@ object FrenchCommandLanguage {
             Regex("""\b(il|elle|on|ca|c)\s+(fait|est)\s+(quelle|quel)\s+heure\b""").containsMatchIn(s) ||
             Regex("""\bheure\s+(actuelle|qu il est|il est)\b""").containsMatchIn(s) ||
             Regex("""\b(tu as|t as|as tu|avez vous|vous avez)\s+l heure\b""").containsMatchIn(s) ||
-            Regex("""\b(l heure qu il est|donne moi l heure|dis moi l heure|c est quelle heure)\b""").containsMatchIn(s)
+            Regex("""\b(l heure qu il est|donne(?: moi)? l heure|dis(?: moi)? l heure|dire(?: moi)? l heure|c est quelle heure|quelle heure est ce)\b""").containsMatchIn(s)
     }
 
     /** Retourne une formulation simplifiée sans effacer une négation explicite. */
