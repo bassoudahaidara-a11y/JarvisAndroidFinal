@@ -691,13 +691,15 @@ class JarvisService : Service() {
             else -> {
                 val c = client
                 if (c != null && isOnline()) {
-                    // En ligne : chaque question générale ou scolaire va directement à Groq.
-                    // On ne laisse pas les règles locales de mots-clés intercepter les petites questions.
-                    val onlineAnswer = c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
-                    if (onlineAnswer.startsWith("Erreur réseau") || onlineAnswer.startsWith("Erreur Groq")) {
-                        // Secours local uniquement si le service distant échoue réellement.
-                        LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
-                    } else onlineAnswer
+                    // L'heure et la date réelles du téléphone sont des fonctions locales déterministes.
+                    val deviceAnswer = LocalBrain.quickDevice(cmd, t)
+                    if (deviceAnswer != null) deviceAnswer else {
+                        // Toutes les autres questions passent à Groq ; pas de filtrage par mots-clés.
+                        val onlineAnswer = c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
+                        if (onlineAnswer.startsWith("Erreur réseau") || onlineAnswer.startsWith("Erreur Groq")) {
+                            LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
+                        } else onlineAnswer
+                    }
                 } else {
                     // Hors ligne : seuls les moteurs embarqués répondent.
                     LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
