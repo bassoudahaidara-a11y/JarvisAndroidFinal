@@ -6,7 +6,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
@@ -79,6 +81,40 @@ class JarvisService : Service() {
     private var confirmCb: ((Boolean) -> Unit)? = null
     private var cardsThisTurn = 0
     private val restart = Runnable { startRecognizer() }
+
+    /** L'écoute de veille est suspendue écran éteint ; elle reprend au déverrouillage. */
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> handler.post {
+                    handler.removeCallbacks(restart)
+                    try { stt?.cancel() } catch (_: Exception) { }
+                    Bus.listening = false
+                    Bus.standby = false
+                    Bus.state()
+                    releaseWakeLock()
+                }
+                Intent.ACTION_SCREEN_ON -> handler.post {
+                    if (isListeningAllowed()) {
+                        applySettings()
+                        startRecognizer()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun isScreenInteractive(): Boolean =
+        (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+
+    private fun isListeningAllowed(): Boolean =
+        prefs.getBoolean("bg_enabled", false) ||
+            (Bus.uiVisible && prefs.getBoolean("ui_voice_enabled", true))
+
+    private fun releaseWakeLock() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+    }
     private val conversationTimeout = Runnable {
         if (running && convActive && !voiceMode && !awaitingConfirm && !speaking) {
             convActive = false
@@ -113,6 +149,12 @@ class JarvisService : Service() {
         prefs = Store.get(this)
         try { startAsForeground() } catch (e: Exception) { stopSelf(); return }
         running = true
+        try {
+            registerReceiver(screenReceiver, IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            }, Context.RECEIVER_NOT_EXPORTED)
+        } catch (_: Exception) { }
         overlay = SiriOverlay(this) { handler.post { stopSpeaking() } }
         tts = TextToSpeech(this) { status ->
             handler.post {
@@ -175,20 +217,23 @@ class JarvisService : Service() {
         buildBrain()
         applySettings()
         Bus.standby = true; Bus.state()
-        handler.post { startRecognizer() }
+        if (isListeningAllowed() && isScreenInteractive()) handler.post { startRecognizer() }
+        else if (!isListeningAllowed()) stopSelf()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!running) return START_NOT_STICKY
         when (intent?.action) {
             ACTION_STOP -> stopSelf()
-            ACTION_RELOAD -> { buildBrain(); applySettings() }
+            ACTION_RELOAD -> { buildBrain(); applySettings(); if (isListeningAllowed() && isScreenInteractive()) startRecognizer() }
         }
+        if (!isListeningAllowed()) { stopSelf(); return START_NOT_STICKY }
         return START_STICKY
     }
 
     override fun onDestroy() {
         running = false
+        try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
         instance = null
         handler.removeCallbacksAndMessages(null)
         try { stt?.destroy() } catch (e: Exception) { }
@@ -236,13 +281,13 @@ class JarvisService : Service() {
     }
 
     private fun applySettings() {
-        val want = prefs.getBoolean("wakelock", true)
+        val want = prefs.getBoolean("wakelock", false) && isScreenInteractive() && isListeningAllowed()
         if (want && wakeLock == null) {
             val wl = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jarvis:listen")
             wl.acquire()
             wakeLock = wl
         }
-        if (!want) { wakeLock?.let { if (it.isHeld) it.release() }; wakeLock = null }
+        if (!want) releaseWakeLock()
         muteBeeps(prefs.getBoolean("mute_beeps", true))
     }
 
@@ -423,7 +468,11 @@ class JarvisService : Service() {
     private fun scheduleRestart(ms: Int) { handler.removeCallbacks(restart); handler.postDelayed(restart, ms.toLong()) }
 
     private fun startRecognizer() {
-        if (!running) return
+        if (!running || !isListeningAllowed() || !isScreenInteractive()) {
+            Bus.listening = false
+            Bus.state()
+            return
+        }
         if (speaking) {
             if (tts?.isSpeaking == true || pendingSpeech != null || (!ttsReady && !ttsUnavailable)) {
                 scheduleRestart(500); return
