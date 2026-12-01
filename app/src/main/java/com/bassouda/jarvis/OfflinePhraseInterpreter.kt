@@ -28,7 +28,7 @@ object OfflinePhraseInterpreter {
         "cherche","chercher","resous","resoudre","explique","expliquer","determine",
         "determiner","montre","montrer","verifie","verifier","fais","faire","exercice",
         "question","reponse","resultat","valeur","valeurs","formule","formules","application",
-        "utilise","utiliser","donnees","donnee","sachant","lorsque","lorsqu","on","aussi",
+        "utilise","utiliser","fait","fais","donnees","donnee","sachant","lorsque","lorsqu","on","aussi",
         "svp","stp","s'il","plait","voudrais","veux","peux","peut","pouvez","pourrais",
         "ouvre","ouvrir","ouvert","allume","allumer","eteins","eteindre","eteint","coupe","couper",
         "regle","regler","augmente","augmenter","baisse","baisser","lance","lancer","ferme","fermer",
@@ -72,6 +72,26 @@ object OfflinePhraseInterpreter {
         "nombre de molecule" to "molecules", "organisme vivant" to "organisme",
         "energie cinetique" to "energie", "energie potentielle" to "energie"
     )
+
+    private val studySignals = setOf(
+        "equation","equations","fonction","fonctions","derivee","derivees","integrale","integrales",
+        "primitive","primitives","logarithme","logarithmes","racine","racines","polynome","polynomes",
+        "inequation","inequations","fraction","fractions","puissance","puissances","proportion",
+        "probabilite","probabilites","statistique","statistiques","suite","suites","limite","limites",
+        "triangle","cercle","aire","perimetre","vecteur","vecteurs","geometrie","algebre",
+        "calculer","calcul","calculs","factoriser","factorisation","developper","simplifier",
+        "force","forces","masse","poids","vitesse","acceleration","gravite","energie","pression",
+        "tension","intensite","resistance","newton","gravitation","mouvement","molaire","atome",
+        "molecule","reaction","cellule","adn","mitose","meiose","photosynthese","biologie","physique","chimie"
+    )
+
+    /** Un signal scolaire doit être reconnu avant de reconstruire une phrase incomplète. */
+    fun hasStudySignal(raw: String): Boolean {
+        val n = normalize(raw)
+        val tokens = n.split(Regex("\\s+")).filter { it.isNotBlank() }
+        return tokens.any { it in scientific || it in units || it in studySignals || it.any(Char::isDigit) } ||
+            Regex("""[+*/=×÷^]""").containsMatchIn(n)
+    }
 
     /**
      * Retourne la phrase initiale puis, si nécessaire, une phrase reconstruite.
