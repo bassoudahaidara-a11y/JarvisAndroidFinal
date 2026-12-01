@@ -12,6 +12,7 @@ object OfflinePhraseInterpreter {
         Normalizer.normalize(value.lowercase(), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
             .replace("’", "'")
+            .replace('-', ' ')
             .replace("×", " x ")
             .replace("÷", " / ")
             .replace("−", "-")
