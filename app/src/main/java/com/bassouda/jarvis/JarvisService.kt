@@ -117,7 +117,7 @@ class JarvisService : Service() {
         !(getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
 
     private fun isListeningAllowed(): Boolean =
-        prefs.getBoolean("bg_enabled", false) ||
+        prefs.getBoolean("bg_enabled", true) ||
             (Bus.uiVisible && prefs.getBoolean("ui_voice_enabled", true))
 
     private fun releaseWakeLock() {
@@ -382,8 +382,8 @@ class JarvisService : Service() {
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
-            // Utilise le modèle français téléchargé sur Android lorsque le moteur le permet.
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            // Laisse Android choisir le moteur disponible : forcer le mode hors ligne
+            // bloque la reconnaissance si aucun modèle français hors ligne n’est installé.
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
