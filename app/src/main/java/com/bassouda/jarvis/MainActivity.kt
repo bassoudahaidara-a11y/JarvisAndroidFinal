@@ -310,7 +310,7 @@ class MainActivity : Activity() {
         box.addView(settingRow("Modifier les réglages système", "Luminosité", Settings.System.canWrite(this), "ACTIVER") {
             launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
         })
-        box.addView(toggleRow("Écoute en arrière-plan", "Activée par défaut : dites « Jarvis » ou « Bassouda » hors de l'app. Le voyant vert Android reste visible pendant l'accès au micro. L'écoute se suspend écran éteint et reprend au déverrouillage.", "bg_enabled", true))
+        box.addView(toggleRow("Écoute en arrière-plan", "Activée par défaut : dites « Jarvis » ou « Bassouda » même lorsque l'écran est éteint et le téléphone verrouillé. Le voyant vert Android reste visible pendant l'accès au micro. Désactivez cette option pour arrêter la veille vocale.", "bg_enabled", true))
         box.addView(toggleRow("Maintenir le processeur actif", "Option avancée ; l'écoute est suspendue lorsque l'écran s'éteint.", "wakelock", false))
         box.addView(TextView(this).apply {
             text = "Les sons et notifications normaux du téléphone restent inchangés."
