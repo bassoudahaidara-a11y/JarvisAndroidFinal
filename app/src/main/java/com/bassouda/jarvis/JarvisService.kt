@@ -229,7 +229,12 @@ class JarvisService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!running) return START_NOT_STICKY
         when (intent?.action) {
-            ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
+            ACTION_STOP -> {
+                // Le bouton de notification désactive réellement la veille, pas seulement le service.
+                prefs.edit().putBoolean("bg_enabled", false).apply()
+                stopSelf()
+                return START_NOT_STICKY
+            }
             ACTION_RELOAD -> { buildBrain(); applySettings(); if (isListeningAllowed() && isScreenInteractive() && isDeviceUnlocked()) startRecognizer() }
         }
         if (!isListeningAllowed()) { stopSelf(); return START_NOT_STICKY }
