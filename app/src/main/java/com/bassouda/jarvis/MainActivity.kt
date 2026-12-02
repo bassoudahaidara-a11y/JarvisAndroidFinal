@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
+import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -194,6 +195,27 @@ class MainActivity : Activity() {
         try { startActivity(i) } catch (e: Exception) { Toast.makeText(this, "Réglage indisponible sur ce téléphone", Toast.LENGTH_SHORT).show() }
     }
 
+    private fun requestDefaultAssistant() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            Toast.makeText(this, "Cette fonction nécessite Android 10 ou plus récent", Toast.LENGTH_LONG).show()
+            return
+        }
+        val roles = getSystemService(RoleManager::class.java)
+        if (roles == null || !roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+            Toast.makeText(this, "Le rôle Assistant n'est pas disponible sur cette version Android", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (roles.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+            Toast.makeText(this, "Bassouda est déjà l'assistant par défaut", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), 42)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Impossible d'ouvrir le choix de l'assistant Android", Toast.LENGTH_LONG).show()
+        }
+    }
+
     // ---------- Écran de la clé Groq ----------
     private fun showKeyScreen() {
         screen = 0
@@ -283,17 +305,20 @@ class MainActivity : Activity() {
             text = "RÉGLAGES"; setTextColor(CYAN); textSize = 15f; letterSpacing = 0.2f; typeface = Typeface.MONOSPACE; setPadding(dp(6), 0, 0, dp(2))
         })
         box.addView(TextView(this).apply {
-            text = "L'écoute dans l'application est disponible sur l'écran principal. L'écoute hors de l'application est facultative et se coupe lorsque l'écran s'éteint."
+            text = "L'écoute en arrière-plan reste active avec l'écran verrouillé tant que l'option est activée et que Android autorise le service."
             setTextColor(Color.argb(200, 170, 205, 210)); textSize = 12f; setPadding(dp(6), 0, dp(6), dp(10))
         })
         box.addView(settingRow("Micro", "Pour vous entendre", granted(Manifest.permission.RECORD_AUDIO), "ACTIVER") { reqPerms(Manifest.permission.RECORD_AUDIO) })
-        box.addView(settingRow("Français — compréhension vocale", "Ouvre les réglages du moteur vocal Android pour télécharger le français (France). Après installation, Jarvis privilégiera la reconnaissance hors ligne.", false, "TÉLÉCHARGER") {
+        box.addView(settingRow("Reconnaissance vocale française", "Ouvre les paramètres du moteur vocal Android. Ce bouton ne télécharge pas lui-même un modèle français.", false, "PARAMÈTRES") {
             try {
                 startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
             } catch (_: Exception) {
                 try { startActivity(Intent(Settings.ACTION_SETTINGS)) }
                 catch (_: Exception) { Toast.makeText(this, "Réglages vocaux indisponibles sur cet appareil", Toast.LENGTH_LONG).show() }
             }
+        })
+        box.addView(settingRow("Bassouda comme assistant par défaut", "Permet de lancer Bassouda avec le geste ou le bouton Assistant Android. Cela n'active pas à lui seul l'écoute permanente du mot de réveil.", false, "CHOISIR") {
+            requestDefaultAssistant()
         })
         if (Build.VERSION.SDK_INT >= 33)
             box.addView(settingRow("Notifications", "Affiche que Bassouda est à l'écoute", granted(Manifest.permission.POST_NOTIFICATIONS), "ACTIVER") { reqPerms(Manifest.permission.POST_NOTIFICATIONS) })
