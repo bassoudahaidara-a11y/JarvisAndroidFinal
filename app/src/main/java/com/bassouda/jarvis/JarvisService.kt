@@ -83,23 +83,27 @@ class JarvisService : Service() {
     private var cardsThisTurn = 0
     private val restart = Runnable { startRecognizer() }
 
-    /** L'écoute de veille est suspendue écran éteint ; elle reprend au déverrouillage. */
+    /**
+     * L'écran peut être verrouillé : la veille vocale continue dans le service de premier plan.
+     * À l'extinction de l'écran, on conserve le recognizer et le verrou CPU partiel.
+     * Au déverrouillage, on vérifie simplement que l'écoute est toujours active.
+     */
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> handler.post {
-                    handler.removeCallbacks(restart)
-                    try { stt?.cancel() } catch (_: Exception) { }
-                    Bus.listening = false
-                    Bus.standby = false
-                    Bus.state()
-                    releaseWakeLock()
+                    if (isListeningAllowed()) {
+                        Bus.standby = !isAwaiting() && !speaking
+                        applySettings()
+                        Bus.state()
+                        if (stt == null) startRecognizer()
+                    }
                 }
                 Intent.ACTION_USER_PRESENT -> handler.post {
                     if (isListeningAllowed()) {
-                        Bus.standby = true
+                        Bus.standby = !isAwaiting() && !speaking
                         applySettings()
-                        startRecognizer()
+                        if (stt == null) startRecognizer()
                     }
                 }
             }
@@ -222,8 +226,8 @@ class JarvisService : Service() {
         buildBrain()
         applySettings()
         Bus.standby = true; Bus.state()
-        if (isListeningAllowed() && isScreenInteractive() && isDeviceUnlocked()) handler.post { startRecognizer() }
-        else if (!isListeningAllowed()) stopSelf()
+        if (isListeningAllowed()) handler.post { startRecognizer() }
+        else stopSelf()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -235,7 +239,7 @@ class JarvisService : Service() {
                 stopSelf()
                 return START_NOT_STICKY
             }
-            ACTION_RELOAD -> { buildBrain(); applySettings(); if (isListeningAllowed() && isScreenInteractive() && isDeviceUnlocked()) startRecognizer() }
+            ACTION_RELOAD -> { buildBrain(); applySettings(); if (isListeningAllowed()) startRecognizer() }
         }
         if (!isListeningAllowed()) { stopSelf(); return START_NOT_STICKY }
         return START_STICKY
@@ -290,7 +294,9 @@ class JarvisService : Service() {
     }
 
     private fun applySettings() {
-        val want = prefs.getBoolean("wakelock", false) && isScreenInteractive() && isDeviceUnlocked() && isListeningAllowed()
+        // Une veille en arrière-plan doit garder le CPU disponible même écran verrouillé.
+        // Le verrou partiel est libéré dès que l'utilisateur désactive la veille.
+        val want = isListeningAllowed() && (prefs.getBoolean("bg_enabled", false) || prefs.getBoolean("wakelock", false))
         if (want && wakeLock == null) {
             val wl = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jarvis:listen")
             wl.acquire()
@@ -476,7 +482,7 @@ class JarvisService : Service() {
     private fun scheduleRestart(ms: Int) { handler.removeCallbacks(restart); handler.postDelayed(restart, ms.toLong()) }
 
     private fun startRecognizer() {
-        if (!running || !isListeningAllowed() || !isScreenInteractive() || !isDeviceUnlocked()) {
+        if (!running || !isListeningAllowed()) {
             Bus.listening = false
             Bus.state()
             return
