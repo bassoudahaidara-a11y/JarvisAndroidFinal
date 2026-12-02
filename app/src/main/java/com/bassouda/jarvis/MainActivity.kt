@@ -58,6 +58,11 @@ class MainActivity : Activity() {
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
         prefs = Store.get(this)
+        // Activation initiale demandée : veille vocale en arrière-plan activée une seule fois.
+        // L'utilisateur peut ensuite la désactiver depuis les réglages sans qu'elle se réactive.
+        if (!prefs.getBoolean("bg_default_v1_applied", false)) {
+            prefs.edit().putBoolean("bg_enabled", true).putBoolean("bg_default_v1_applied", true).apply()
+        }
         prefs.edit().remove("api_key").remove("or_key").apply()
         val ask = ArrayList<String>()
         ask.add(Manifest.permission.RECORD_AUDIO)
@@ -305,7 +310,7 @@ class MainActivity : Activity() {
         box.addView(settingRow("Modifier les réglages système", "Luminosité", Settings.System.canWrite(this), "ACTIVER") {
             launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
         })
-        box.addView(toggleRow("Écoute en arrière-plan", "Permet de dire « Jarvis » ou « Bassouda » hors de l'app. Android affiche le voyant micro pendant l'écoute.", "bg_enabled", false))
+        box.addView(toggleRow("Écoute en arrière-plan", "Activée par défaut : dites « Jarvis » ou « Bassouda » hors de l'app. Le voyant vert Android reste visible pendant l'accès au micro. L'écoute se suspend écran éteint et reprend au déverrouillage.", "bg_enabled", true))
         box.addView(toggleRow("Maintenir le processeur actif", "Option avancée ; l'écoute est suspendue lorsque l'écran s'éteint.", "wakelock", false))
         box.addView(TextView(this).apply {
             text = "Les sons et notifications normaux du téléphone restent inchangés."
