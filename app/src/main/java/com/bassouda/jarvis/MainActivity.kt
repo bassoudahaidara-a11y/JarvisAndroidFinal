@@ -287,6 +287,14 @@ class MainActivity : Activity() {
             setTextColor(Color.argb(200, 170, 205, 210)); textSize = 12f; setPadding(dp(6), 0, dp(6), dp(10))
         })
         box.addView(settingRow("Micro", "Pour vous entendre", granted(Manifest.permission.RECORD_AUDIO), "ACTIVER") { reqPerms(Manifest.permission.RECORD_AUDIO) })
+        box.addView(settingRow("Français — compréhension vocale", "Ouvre les réglages du moteur vocal Android pour télécharger le français (France). Après installation, Jarvis privilégiera la reconnaissance hors ligne.", false, "TÉLÉCHARGER") {
+            try {
+                startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+            } catch (_: Exception) {
+                try { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                catch (_: Exception) { Toast.makeText(this, "Réglages vocaux indisponibles sur cet appareil", Toast.LENGTH_LONG).show() }
+            }
+        })
         if (Build.VERSION.SDK_INT >= 33)
             box.addView(settingRow("Notifications", "Affiche que Bassouda est à l'écoute", granted(Manifest.permission.POST_NOTIFICATIONS), "ACTIVER") { reqPerms(Manifest.permission.POST_NOTIFICATIONS) })
         box.addView(settingRow("Bulle Bassouda par-dessus les apps", "Petite orbe en bas de l'écran, comme Siri", Settings.canDrawOverlays(this), "ACTIVER") {
