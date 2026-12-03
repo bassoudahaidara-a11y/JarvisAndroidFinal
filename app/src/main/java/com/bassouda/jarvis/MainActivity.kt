@@ -413,7 +413,7 @@ class MainActivity : Activity() {
     // ---------- Écran principal ----------
     private fun showMain() {
         screen = 1
-        prefs.edit().putBoolean("ui_voice_enabled", true).apply()
+        prefs.edit().putBoolean("ui_voice_enabled", prefs.getBoolean("assistant_enabled", true)).apply()
         ensureService()
         val r = root()
         r.addView(HudHeaderView(this), LinearLayout.LayoutParams(-1, dp(96)))
@@ -500,14 +500,15 @@ class MainActivity : Activity() {
     private fun applyState() {
         if (screen != 1 || !::orb.isInitialized) return
         orb.thinking = Bus.thinking; orb.listening = Bus.listening; orb.standby = Bus.standby && !Bus.voiceMode
-        val on = isOnline() && !(prefs.getString("groq_key", "") ?: "").isBlank() && !prefs.getBoolean("offline_only", false)
+        val assistantEnabled = prefs.getBoolean("assistant_enabled", true)
+        val on = assistantEnabled && isOnline() && !(prefs.getString("groq_key", "") ?: "").isBlank() && !prefs.getBoolean("offline_only", false)
         val l1 = when {
+            !assistantEnabled -> "● BASSOUDA ARRÊTÉ"
             Bus.thinking -> "● JE RÉFLÉCHIS…"
             Bus.speaking -> "● BASSOUDA PARLE"
             on -> "● EN LIGNE · GROQ"
             else -> "● HORS LIGNE · COMMANDES DU TÉLÉPHONE"
         }
-        val assistantEnabled = prefs.getBoolean("assistant_enabled", true)
         val l2 = when {
             !assistantEnabled -> "ASSISTANT ARRÊTÉ · touchez DÉMARRER pour le relancer"
             Bus.voiceMode -> "MODE VOCAL · parlez sans dire Bassouda (touchez le cœur pour arrêter)"
