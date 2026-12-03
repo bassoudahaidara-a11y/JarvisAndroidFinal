@@ -179,7 +179,15 @@ class JarvisService : Service() {
                     engine.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(id: String?) { handler.post { speaking = true; Bus.listening = false; Bus.state(); stt?.cancel() } }
+                        override fun onStart(id: String?) {
+                            handler.post {
+                                speaking = true
+                                recognizerSessionActive = false
+                                Bus.listening = false
+                                Bus.state()
+                                try { stt?.cancel() } catch (_: Exception) { }
+                            }
+                        }
                         override fun onDone(id: String?) {
                             handler.post {
                                 speaking = false
