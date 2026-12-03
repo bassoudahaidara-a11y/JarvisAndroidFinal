@@ -68,6 +68,8 @@ class JarvisService : Service() {
     private var ttsUnavailable = false
     private var pendingSpeech: String? = null
     private var stt: SpeechRecognizer? = null
+    // Sur Android 13+, un seul AudioRecord garde le microphone ouvert jusqu'à ARRÊTER.
+    private var continuousMic: ContinuousMicInput? = null
     private var overlay: SiriOverlay? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var running = false
@@ -182,15 +184,22 @@ class JarvisService : Service() {
                         override fun onStart(id: String?) {
                             handler.post {
                                 speaking = true
-                                recognizerSessionActive = false
                                 Bus.listening = false
                                 Bus.state()
-                                try { stt?.cancel() } catch (_: Exception) { }
+                                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                    // Garder AudioRecord ouvert, mais envoyer du silence pendant la voix TTS
+                                    // pour éviter que Bassouda ne se réentende.
+                                    continuousMic?.setMuted(true)
+                                } else {
+                                    recognizerSessionActive = false
+                                    try { stt?.cancel() } catch (_: Exception) { }
+                                }
                             }
                         }
                         override fun onDone(id: String?) {
                             handler.post {
                                 speaking = false
+                                continuousMic?.setMuted(false)
                                 afterSpeech()
                             }
                         }
@@ -198,6 +207,7 @@ class JarvisService : Service() {
                             handler.post {
                                 speaking = false
                                 Bus.speaking = false
+                                continuousMic?.setMuted(false)
                                 Bus.post(Ev.Msg("La lecture vocale a échoué. Vérifiez le volume média et le moteur vocal Android.", false))
                                 afterSpeech()
                             }
@@ -206,6 +216,7 @@ class JarvisService : Service() {
                             handler.post {
                                 speaking = false
                                 Bus.speaking = false
+                                continuousMic?.setMuted(false)
                                 Bus.post(Ev.Msg("Erreur de synthèse vocale Android (code $errorCode).", false))
                                 afterSpeech()
                             }
@@ -254,6 +265,8 @@ class JarvisService : Service() {
                 handler.removeCallbacks(restart)
                 recognizerSessionActive = false
                 try { stt?.cancel() } catch (_: Exception) { }
+                continuousMic?.stop()
+                continuousMic = null
                 try { tts?.stop() } catch (_: Exception) { }
                 try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) { }
                 stopSelf()
@@ -273,6 +286,8 @@ class JarvisService : Service() {
         recognizerSessionActive = false
         try { stt?.cancel() } catch (_: Exception) { }
         try { stt?.destroy() } catch (e: Exception) { }
+        continuousMic?.stop()
+        continuousMic = null
         try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) { }
         try { tts?.shutdown() } catch (e: Exception) { }
         try { voicePlayer?.release() } catch (_: Exception) { }
@@ -296,8 +311,7 @@ class JarvisService : Service() {
             .setContentTitle("Bassouda est à l'écoute")
             .setContentText("Dites « Bassouda » · touchez pour ouvrir")
             .setContentIntent(open).setOngoing(true)
-            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat_jarvis), "Arrêter", stopI).build())
-            .build()
+            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat_jarvis), "Arrêter", stopI).build())            .build()
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
     }
 
@@ -409,15 +423,9 @@ class JarvisService : Service() {
             // bloque la reconnaissance si aucun modèle français hors ligne n’est installé.
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
-                // Android 13+ : demander une session continue qui renvoie les phrases par segments.
-                // Le moteur garde la même session d'écoute au lieu de la fermer après chaque phrase.
-                putExtra(
-                    RecognizerIntent.EXTRA_SEGMENTED_SESSION,
-                    RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS
-                )
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
-            } else {
+            // Android 13+ : le flux audio continu sera fourni par AudioRecord (EXTRA_AUDIO_SOURCE).
+            // Sur les versions plus anciennes, SpeechRecognizer garde son fonctionnement classique.
+            if (android.os.Build.VERSION.SDK_INT < 33) {
                 putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
             }
         }
@@ -556,8 +564,7 @@ class JarvisService : Service() {
             } else speaking = false
         }
         if (recognizerSessionActive) return
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            Bus.micStatus = "Autorisation du microphone manquante"
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {            Bus.micStatus = "Autorisation du microphone manquante"
             Bus.state()
             scheduleRestart(5000)
             return
@@ -571,11 +578,23 @@ class JarvisService : Service() {
         if (stt == null) stt = SpeechRecognizer.createSpeechRecognizer(this).also { it.setRecognitionListener(rl) }
         Bus.listening = isAwaiting(); Bus.state()
         try {
+            val request = Intent(recIntent)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                val mic = continuousMic ?: ContinuousMicInput().also { continuousMic = it }
+                request.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, mic.openRecognitionSource())
+                request.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                request.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT)
+                request.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, ContinuousMicInput.SAMPLE_RATE)
+                request.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+                Bus.micStatus = "Microphone actif · flux continu"
+            }
             recognizerSessionActive = true
-            stt?.startListening(recIntent)
+            stt?.startListening(request)
         } catch (e: Exception) {
             recognizerSessionActive = false
-            scheduleRestart(1500)
+            Bus.micStatus = "Impossible de démarrer l'écoute continue : ${e.message ?: "erreur audio"}"
+            Bus.state()
+            scheduleRestart(2000)
         }
     }
 
@@ -676,8 +695,7 @@ class JarvisService : Service() {
                     .build()
             )
             player.setDataSource(file.absolutePath)
-            player.setOnPreparedListener { readyPlayer ->
-                try {
+            player.setOnPreparedListener { readyPlayer ->                try {
                     voiceEnhancer = LoudnessEnhancer(readyPlayer.audioSessionId).apply {
                         setTargetGain(1200)
                         enabled = true
@@ -731,6 +749,7 @@ class JarvisService : Service() {
     }
 
     private fun stopSpeaking() {
+        continuousMic?.setMuted(false)
         tts?.stop()
         try { voicePlayer?.stop() } catch (_: Exception) { }
         try { voicePlayer?.release() } catch (_: Exception) { }
