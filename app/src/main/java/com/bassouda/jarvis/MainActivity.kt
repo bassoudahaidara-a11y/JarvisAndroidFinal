@@ -78,7 +78,8 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         Bus.uiVisible = true
-        prefs.edit().putBoolean("ui_voice_enabled", screen == 1).apply()
+        prefs.edit().putBoolean("ui_voice_enabled",
+            screen == 1 && prefs.getBoolean("assistant_enabled", true)).apply()
         Bus.ui = { ev -> runOnUiThread { if (screen == 1) render(ev, false) } }
         Bus.onState = { runOnUiThread { applyState() } }
         Bus.confirmUi = { confirmAction(it) }
@@ -95,7 +96,9 @@ class MainActivity : Activity() {
     override fun onStop() {
         Bus.uiVisible = false; Bus.ui = null; Bus.onState = null; Bus.confirmUi = null; Bus.permUi = null
         prefs.edit().putBoolean("ui_voice_enabled", false).apply()
-        if (!prefs.getBoolean("bg_enabled", false)) JarvisService.stop(this)
+        if (!prefs.getBoolean("assistant_enabled", true) || !prefs.getBoolean("bg_enabled", false)) {
+            JarvisService.stop(this)
+        }
         super.onStop()
     }
 
@@ -106,7 +109,8 @@ class MainActivity : Activity() {
     }
 
     private fun ensureService() {
-        val shouldListen = screen == 1 || prefs.getBoolean("bg_enabled", false)
+        val assistantEnabled = prefs.getBoolean("assistant_enabled", true)
+        val shouldListen = assistantEnabled && (screen == 1 || prefs.getBoolean("bg_enabled", false))
         if (shouldListen && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             try { JarvisService.start(this) } catch (e: Exception) { }
         } else {
@@ -438,6 +442,11 @@ class MainActivity : Activity() {
 
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4)) }
         bar.addView(chip("RÉGLAGES") { showSettings() })
+        bar.addView(chip(
+            if (prefs.getBoolean("assistant_enabled", true)) "ARRÊTER" else "DÉMARRER"
+        ) {
+            setAssistantEnabled(!prefs.getBoolean("assistant_enabled", true))
+        })
         bar.addView(chip("TEST") {
             val s = JarvisService.instance
             if (s == null) Toast.makeText(this, "Bassouda démarre, réessayez dans un instant", Toast.LENGTH_SHORT).show() else s.diagnose()
@@ -448,7 +457,33 @@ class MainActivity : Activity() {
         renderAll(); applyState(); ensureService()
     }
 
+    private fun setAssistantEnabled(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean("assistant_enabled", enabled)
+            .putBoolean("bg_enabled", if (enabled) prefs.getBoolean("bg_enabled", false) else false)
+            .putBoolean("ui_voice_enabled", enabled && screen == 1)
+            .apply()
+        if (enabled) {
+            ensureService()
+            Toast.makeText(this, "Bassouda est activé", Toast.LENGTH_SHORT).show()
+        } else {
+            JarvisService.stop(this)
+            Bus.standby = false
+            Bus.listening = false
+            Bus.speaking = false
+            Bus.voiceMode = false
+            Bus.state()
+            Toast.makeText(this, "Bassouda est arrêté. Touchez DÉMARRER pour le relancer.", Toast.LENGTH_LONG).show()
+        }
+        applyState()
+        showMain()
+    }
+
     private fun sendTyped() {
+        if (!prefs.getBoolean("assistant_enabled", true)) {
+            Toast.makeText(this, "Touchez DÉMARRER pour activer Bassouda.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val t = input.text.toString()
         if (t.isBlank()) return
         val s = JarvisService.instance
@@ -472,12 +507,15 @@ class MainActivity : Activity() {
             on -> "● EN LIGNE · GROQ"
             else -> "● HORS LIGNE · COMMANDES DU TÉLÉPHONE"
         }
+        val assistantEnabled = prefs.getBoolean("assistant_enabled", true)
         val l2 = when {
+            !assistantEnabled -> "ASSISTANT ARRÊTÉ · touchez DÉMARRER pour le relancer"
             Bus.voiceMode -> "MODE VOCAL · parlez sans dire Bassouda (touchez le cœur pour arrêter)"
             Bus.standby -> "À L'ÉCOUTE · dites « Bassouda », même application fermée"
             else -> "écoute arrêtée · touchez le cœur de l'orbe"
         }
         val micLine = when {
+            !assistantEnabled -> "MICRO : arrêté"
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> "MICRO : autorisation manquante"
             Bus.micLastAt > 0L && android.os.SystemClock.elapsedRealtime() - Bus.micLastAt < 5000L ->
                 "MICRO : ${Bus.micStatus} · ${"%.1f".format(java.util.Locale.FRANCE, Bus.micRmsDb)} dB"
