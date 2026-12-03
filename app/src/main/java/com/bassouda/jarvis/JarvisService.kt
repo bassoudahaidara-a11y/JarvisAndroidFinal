@@ -311,7 +311,8 @@ class JarvisService : Service() {
             .setContentTitle("Bassouda est à l'écoute")
             .setContentText("Dites « Bassouda » · touchez pour ouvrir")
             .setContentIntent(open).setOngoing(true)
-            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat_jarvis), "Arrêter", stopI).build())            .build()
+            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat_jarvis), "Arrêter", stopI).build())
+            .build()
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
     }
 
@@ -564,7 +565,8 @@ class JarvisService : Service() {
             } else speaking = false
         }
         if (recognizerSessionActive) return
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {            Bus.micStatus = "Autorisation du microphone manquante"
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            Bus.micStatus = "Autorisation du microphone manquante"
             Bus.state()
             scheduleRestart(5000)
             return
@@ -695,7 +697,8 @@ class JarvisService : Service() {
                     .build()
             )
             player.setDataSource(file.absolutePath)
-            player.setOnPreparedListener { readyPlayer ->                try {
+            player.setOnPreparedListener { readyPlayer ->
+                try {
                     voiceEnhancer = LoudnessEnhancer(readyPlayer.audioSessionId).apply {
                         setTargetGain(1200)
                         enabled = true
