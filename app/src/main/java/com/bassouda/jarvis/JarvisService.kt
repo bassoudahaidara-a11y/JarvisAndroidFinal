@@ -409,25 +409,36 @@ class JarvisService : Service() {
             // bloque la reconnaissance si aucun modèle français hors ligne n’est installé.
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                // Android 13+ : demander une session continue qui renvoie les phrases par segments.
+                // Le moteur garde la même session d'écoute au lieu de la fermer après chaque phrase.
+                putExtra(
+                    RecognizerIntent.EXTRA_SEGMENTED_SESSION,
+                    RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS
+                )
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+            } else {
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+            }
         }
     }
 
     private val rl = object : RecognitionListener {
         override fun onResults(b: Bundle) {
+            // Résultat final d'une session classique (ou d'un moteur sans mode segmenté).
+            processRecognitionSegment(b, sessionEnded = true)
+        }
+        @android.annotation.TargetApi(33)
+        override fun onSegmentResults(segmentResults: Bundle) {
+            // Android 13+ : chaque phrase est traitée sans fermer la session microphone.
+            processRecognitionSegment(segmentResults, sessionEnded = false)
+        }
+        @android.annotation.TargetApi(33)
+        override fun onEndOfSegmentedSession() {
+            // Le moteur a réellement terminé la session continue : on peut alors la relancer.
             recognizerSessionActive = false
-            // L'état logique reste stable pendant le redémarrage de la reconnaissance Android.
-            Bus.listening = isAwaiting() && !speaking; Bus.state()
-            val t = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-            val hadSpeech = speechStarted
-            val wakeAlreadyHandled = wakeTriggeredForSegment
-            wakeTriggeredForSegment = false
-            speechStarted = false
-            if (t.isNotBlank()) cancelConversationTimeout()
-            else if (hadSpeech) scheduleConversationTimeout()
-            // Le mot de réveil a déjà été traité dès le résultat partiel : ne pas
-            // redéclencher « J'écoute » sur le résultat final du même segment.
-            if (!wakeAlreadyHandled) handleHeard(t)
+            Bus.listening = isAwaiting() && !speaking
+            Bus.state()
             scheduleRestart(300)
         }
         override fun onError(e: Int) {
@@ -504,6 +515,26 @@ class JarvisService : Service() {
             }
         }
         override fun onEvent(t: Int, b: Bundle?) {}
+    }
+
+    /**
+     * Traite un résultat vocal. Dans une session segmentée, sessionEnded=false :
+     * le micro reste confié au même recognizer après chaque phrase.
+     */
+    private fun processRecognitionSegment(b: Bundle, sessionEnded: Boolean) {
+        if (sessionEnded) recognizerSessionActive = false
+        Bus.listening = isAwaiting() && !speaking
+        Bus.state()
+        val t = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+        val hadSpeech = speechStarted
+        val wakeAlreadyHandled = wakeTriggeredForSegment
+        wakeTriggeredForSegment = false
+        speechStarted = false
+        if (t.isNotBlank()) cancelConversationTimeout()
+        else if (hadSpeech) scheduleConversationTimeout()
+        // Évite de traiter deux fois le mot de réveil déjà reconnu en résultat partiel.
+        if (!wakeAlreadyHandled) handleHeard(t)
+        if (sessionEnded) scheduleRestart(300)
     }
 
     private fun scheduleRestart(ms: Int) {
