@@ -71,6 +71,8 @@ class JarvisService : Service() {
     private var overlay: SiriOverlay? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var running = false
+    // Verrouille les sessions pour empêcher deux startListening() simultanés.
+    private var recognizerSessionActive = false
     private var voiceMode = false
     private var convActive = false
     private var speechStarted = false
@@ -117,8 +119,9 @@ class JarvisService : Service() {
         !(getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
 
     private fun isListeningAllowed(): Boolean =
-        prefs.getBoolean("bg_enabled", true) ||
-            (Bus.uiVisible && prefs.getBoolean("ui_voice_enabled", true))
+        prefs.getBoolean("assistant_enabled", true) &&
+            (prefs.getBoolean("bg_enabled", false) ||
+                (Bus.uiVisible && prefs.getBoolean("ui_voice_enabled", true)))
 
     private fun releaseWakeLock() {
         wakeLock?.let { if (it.isHeld) it.release() }
@@ -234,8 +237,17 @@ class JarvisService : Service() {
         if (!running) return START_NOT_STICKY
         when (intent?.action) {
             ACTION_STOP -> {
-                // Le bouton de notification désactive réellement la veille, pas seulement le service.
-                prefs.edit().putBoolean("bg_enabled", false).apply()
+                // Arrêt général explicite : aucune relance depuis l'écran ou la notification.
+                prefs.edit()
+                    .putBoolean("assistant_enabled", false)
+                    .putBoolean("bg_enabled", false)
+                    .putBoolean("ui_voice_enabled", false)
+                    .apply()
+                handler.removeCallbacks(restart)
+                recognizerSessionActive = false
+                try { stt?.cancel() } catch (_: Exception) { }
+                try { tts?.stop() } catch (_: Exception) { }
+                try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) { }
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -250,7 +262,10 @@ class JarvisService : Service() {
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
         instance = null
         handler.removeCallbacksAndMessages(null)
+        recognizerSessionActive = false
+        try { stt?.cancel() } catch (_: Exception) { }
         try { stt?.destroy() } catch (e: Exception) { }
+        try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) { }
         try { tts?.shutdown() } catch (e: Exception) { }
         try { voicePlayer?.release() } catch (_: Exception) { }
         voicePlayer = null
@@ -392,6 +407,7 @@ class JarvisService : Service() {
 
     private val rl = object : RecognitionListener {
         override fun onResults(b: Bundle) {
+            recognizerSessionActive = false
             // L'état logique reste stable pendant le redémarrage de la reconnaissance Android.
             Bus.listening = isAwaiting() && !speaking; Bus.state()
             val t = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
@@ -407,6 +423,7 @@ class JarvisService : Service() {
             scheduleRestart(300)
         }
         override fun onError(e: Int) {
+            recognizerSessionActive = false
             // Une session Android peut se terminer entre deux segments ; ne pas faire clignoter l'interface.
             Bus.listening = isAwaiting() && !speaking; Bus.state()
             if (speechStarted) {
@@ -481,7 +498,12 @@ class JarvisService : Service() {
         override fun onEvent(t: Int, b: Bundle?) {}
     }
 
-    private fun scheduleRestart(ms: Int) { handler.removeCallbacks(restart); handler.postDelayed(restart, ms.toLong()) }
+    private fun scheduleRestart(ms: Int) {
+        handler.removeCallbacks(restart)
+        if (running && isListeningAllowed() && !speaking) {
+            handler.postDelayed(restart, ms.toLong())
+        }
+    }
 
     private fun startRecognizer() {
         if (!running || !isListeningAllowed()) {
@@ -491,9 +513,10 @@ class JarvisService : Service() {
         }
         if (speaking) {
             if (tts?.isSpeaking == true || pendingSpeech != null || (!ttsReady && !ttsUnavailable)) {
-                scheduleRestart(500); return
+                return
             } else speaking = false
         }
+        if (recognizerSessionActive) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             Bus.micStatus = "Autorisation du microphone manquante"
             Bus.state()
@@ -508,7 +531,13 @@ class JarvisService : Service() {
         }
         if (stt == null) stt = SpeechRecognizer.createSpeechRecognizer(this).also { it.setRecognitionListener(rl) }
         Bus.listening = isAwaiting(); Bus.state()
-        try { stt?.startListening(recIntent) } catch (e: Exception) { scheduleRestart(1500) }
+        try {
+            recognizerSessionActive = true
+            stt?.startListening(recIntent)
+        } catch (e: Exception) {
+            recognizerSessionActive = false
+            scheduleRestart(1500)
+        }
     }
 
     /** Ce que Bassouda vient d'entendre. */
