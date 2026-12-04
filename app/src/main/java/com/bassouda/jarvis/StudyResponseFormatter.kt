@@ -51,10 +51,25 @@ object StudyResponseFormatter {
                     "^(délimite|régule|contrôle|contient|assure|participe|intervient|modifie|trie|expédie|réalise|produit|utilise|consomme|fabrique|libère|se déroule|possède|permet|sert|est|sont|comprend|comprennent|favorise|transporte|porte|mesure|caractérise|correspond)",
                     RegexOption.IGNORE_CASE
                 ).containsMatchIn(predicate)
+                val firstPredicateWord = predicate.substringBefore(' ').lowercase(Locale.FRENCH)
+                val femininePredicates = setOf(
+                    "molécule", "cellule", "enveloppe", "unité", "structure",
+                    "action", "grandeur", "interaction", "énergie", "force",
+                    "membrane", "relation", "quantité", "propriété", "substance",
+                    "solution", "réaction", "partie", "zone", "région", "capacité",
+                    "masse", "vitesse", "accélération"
+                )
+                val alreadyDetermined = Regex("^(un|une|des|le|la|les|l')\\\\b", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(predicate)
+                val description = when {
+                    alreadyDetermined -> predicate
+                    firstPredicateWord in femininePredicates -> "une " + predicate
+                    else -> "un " + predicate
+                }
                 val sentence = when {
                     startsVerb -> article + subjectText + " " + predicate.replaceFirstChar { it.lowercase(Locale.FRENCH) }
                     lowerSubject in pluralSubjects -> "Parmi " + article.lowercase(Locale.FRENCH) + subjectText + ", on trouve " + predicate
-                    else -> article + subjectText + " est " + predicate.replaceFirstChar { it.lowercase(Locale.FRENCH) }
+                    else -> article + subjectText + " est " + description.replaceFirstChar { it.lowercase(Locale.FRENCH) }
                 }
                 return finish(sentenceCase(sentence))
             }
