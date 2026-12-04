@@ -10,7 +10,12 @@ object StudyResponseFormatter {
     private val feminineSubjects = setOf(
         "membrane plasmique", "cellule végétale", "cellule animale",
         "paroi", "vacuole", "photosynthèse", "respiration cellulaire",
-        "mitose", "méiose", "énergie", "force", "pression", "masse volumique"
+        "mitose", "méiose", "force", "pression", "masse volumique"
+    )
+    private val pluralSubjects = setOf(
+        "mitochondries", "ribosomes", "chloroplastes", "métaux alcalins",
+        "métaux alcalino-terreux", "métaux de transition", "autres métaux",
+        "gamètes", "chromosomes", "gènes", "cellules"
     )
 
     private fun sentenceCase(value: String): String {
@@ -36,8 +41,8 @@ object StudyResponseFormatter {
             if (predicate.isNotEmpty()) {
                 val lowerSubject = subject.lowercase(Locale.FRENCH)
                 val article = when {
-                    lowerSubject in setOf("adn", "arn", "atp", "information génétique") -> "L'"
-                    lowerSubject.endsWith("s") -> "Les "
+                    lowerSubject in setOf("adn", "arn", "atp", "information génétique", "énergie") -> "L'"
+                    lowerSubject in pluralSubjects -> "Les "
                     lowerSubject in feminineSubjects -> "La "
                     else -> "Le "
                 }
@@ -46,10 +51,10 @@ object StudyResponseFormatter {
                     "^(délimite|régule|contrôle|contient|assure|participe|intervient|modifie|trie|expédie|réalise|produit|utilise|consomme|fabrique|libère|se déroule|possède|permet|sert|est|sont|comprend|comprennent|favorise|transporte|porte|mesure|caractérise|correspond)",
                     RegexOption.IGNORE_CASE
                 ).containsMatchIn(predicate)
-                val sentence = if (startsVerb) {
-                    article + subjectText + " " + predicate.replaceFirstChar { it.lowercase(Locale.FRENCH) }
-                } else {
-                    article + subjectText + " est " + predicate.replaceFirstChar { it.lowercase(Locale.FRENCH) }
+                val sentence = when {
+                    startsVerb -> article + subjectText + " " + predicate.replaceFirstChar { it.lowercase(Locale.FRENCH) }
+                    lowerSubject in pluralSubjects -> "Parmi " + article.lowercase(Locale.FRENCH) + subjectText + ", on trouve " + predicate
+                    else -> article + subjectText + " est " + predicate.replaceFirstChar { it.lowercase(Locale.FRENCH) }
                 }
                 return finish(sentenceCase(sentence))
             }
