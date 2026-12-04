@@ -148,11 +148,11 @@ object LocalBrain {
         for (candidate in OfflinePhraseInterpreter.candidates(raw).drop(1)) {
             if (normalize(candidate) == normalize(raw)) continue
             if (!OfflinePhraseInterpreter.hasStudySignal(candidate)) continue
-            BiologyEngine.solve(candidate)?.let { return it }
-            ChemistryEngine.solve(candidate)?.let { return addStudyExplanation(it, "chimie") }
-            PhysicsEngine.solve(candidate)?.let { return addStudyExplanation(it, "physique") }
-            MathEngine.solve(candidate)?.let { return addStudyExplanation(it, "mathématiques") }
-            OfflineStudyKnowledge.solve(candidate)?.let { return it }
+            BiologyEngine.solve(candidate)?.let { return StudyResponseFormatter.format(it, "biologie") }
+            ChemistryEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "chimie"), "chimie") }
+            PhysicsEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "physique"), "physique") }
+            MathEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "mathématiques"), "mathématiques") }
+            OfflineStudyKnowledge.solve(candidate)?.let { return StudyResponseFormatter.format(it, "sciences") }
             FrenchEngine.solve(candidate)?.let { return it }
         }
         return null
@@ -277,14 +277,14 @@ object LocalBrain {
         // conserve les mots connus, les données numériques et les unités.
         val scienceCandidates = OfflinePhraseInterpreter.candidates(s0)
         for (candidate in scienceCandidates) {
-            BiologyEngine.solve(candidate)?.let { return it }
-            ChemistryEngine.solve(candidate)?.let { return addStudyExplanation(it, "chimie") }
-            PhysicsEngine.solve(candidate)?.let { return addStudyExplanation(it, "physique") }
-            MathEngine.solve(candidate)?.let { return addStudyExplanation(it, "mathématiques") }
+            BiologyEngine.solve(candidate)?.let { return StudyResponseFormatter.format(it, "biologie") }
+            ChemistryEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "chimie"), "chimie") }
+            PhysicsEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "physique"), "physique") }
+            MathEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "mathématiques"), "mathématiques") }
         }
 
         // Questions courtes de notions : réponses pédagogiques préchargées, sans Internet.
-        OfflineStudyKnowledge.solve(s0)?.let { return it }
+        OfflineStudyKnowledge.solve(s0)?.let { return StudyResponseFormatter.format(it, "sciences") }
 
         // Le moteur français complète les moteurs scientifiques : grammaire, vocabulaire,
         // consignes, compréhension d'énoncés et expression écrite.
