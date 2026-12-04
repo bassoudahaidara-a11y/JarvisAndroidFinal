@@ -807,8 +807,16 @@ class JarvisService : Service() {
                         } else onlineAnswer
                     }
                 } else {
-                    // Hors ligne : seuls les moteurs embarqués répondent.
-                    LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
+                    // Hors ligne : réutiliser le dernier sujet connu pour comprendre les relances.
+                    val previousTopic = prefs.getString("offline_dialogue_topic", null)
+                    val offlineInput = OfflineDialogueEngine.prepare(cmd, previousTopic)
+                    val offlineAnswer = LocalBrain.handle(offlineInput, t)
+                        ?: LocalBrain.unknownReply(offlineInput)
+                    val nextTopic = OfflineDialogueEngine.topicAfter(offlineInput, offlineAnswer, previousTopic)
+                    if (!nextTopic.isNullOrBlank() && nextTopic != previousTopic) {
+                        prefs.edit().putString("offline_dialogue_topic", nextTopic).apply()
+                    }
+                    offlineAnswer
                 }
             }
         }
