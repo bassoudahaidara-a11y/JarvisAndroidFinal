@@ -148,10 +148,12 @@ object LocalBrain {
         for (candidate in OfflinePhraseInterpreter.candidates(raw).drop(1)) {
             if (normalize(candidate) == normalize(raw)) continue
             if (!OfflinePhraseInterpreter.hasStudySignal(candidate)) continue
-            BiologyEngine.solve(candidate)?.let { return StudyResponseFormatter.format(it, "biologie") }
+            // Priorité aux moteurs spécialisés avant la biologie, pour éviter qu'un mot
+            // courant comme « vitesse » ou « masse » soit capté par un moteur trop large.
             ChemistryEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "chimie"), "chimie") }
             PhysicsEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "physique"), "physique") }
             MathEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "mathématiques"), "mathématiques") }
+            BiologyEngine.solve(candidate)?.let { return StudyResponseFormatter.format(it, "biologie") }
             OfflineStudyKnowledge.solve(candidate)?.let { return StudyResponseFormatter.format(it, "sciences") }
             FrenchEngine.solve(candidate)?.let { return it }
         }
@@ -164,10 +166,12 @@ object LocalBrain {
      */
     fun handleStudyOnly(raw: String): String? {
         for (candidate in OfflinePhraseInterpreter.candidates(raw)) {
-            BiologyEngine.solve(candidate)?.let { return StudyResponseFormatter.format(it, "biologie") }
+            // Priorité aux moteurs spécialisés avant la biologie, pour éviter qu'un mot
+            // courant comme « vitesse » ou « masse » soit capté par un moteur trop large.
             ChemistryEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "chimie"), "chimie") }
             PhysicsEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "physique"), "physique") }
             MathEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "mathématiques"), "mathématiques") }
+            BiologyEngine.solve(candidate)?.let { return StudyResponseFormatter.format(it, "biologie") }
             OfflineStudyKnowledge.solve(candidate)?.let { return StudyResponseFormatter.format(it, "sciences") }
             FrenchEngine.solve(candidate)?.let { return it }
         }
@@ -293,10 +297,12 @@ object LocalBrain {
         // conserve les mots connus, les données numériques et les unités.
         val scienceCandidates = OfflinePhraseInterpreter.candidates(s0)
         for (candidate in scienceCandidates) {
-            BiologyEngine.solve(candidate)?.let { return StudyResponseFormatter.format(it, "biologie") }
+            // Priorité aux moteurs spécialisés avant la biologie, pour éviter qu'un mot
+            // courant comme « vitesse » ou « masse » soit capté par un moteur trop large.
             ChemistryEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "chimie"), "chimie") }
             PhysicsEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "physique"), "physique") }
             MathEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "mathématiques"), "mathématiques") }
+            BiologyEngine.solve(candidate)?.let { return StudyResponseFormatter.format(it, "biologie") }
         }
 
         // Questions courtes de notions : réponses pédagogiques préchargées, sans Internet.
