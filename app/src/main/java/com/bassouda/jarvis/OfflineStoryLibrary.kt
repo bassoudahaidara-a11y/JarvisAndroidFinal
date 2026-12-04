@@ -122,7 +122,7 @@ object OfflineStoryLibrary {
         if (listOf("liste des contes", "quels contes", "montre les contes", "affiche les contes")
                 .any { q.contains(it) }) {
             return "Voici les contes disponibles hors ligne :\n" +
-                tales.mapIndexed { i, tale -> "\${i + 1}. \${tale.title}" }.joinToString("\n") +
+                tales.mapIndexed { i, tale -> "${i + 1}. ${tale.title}" }.joinToString("\n") +
                 "\n\nDites par exemple : « Raconte le conte du baobab en bamanankan » ou « Raconte le deuxième conte en français »."
         }
 
