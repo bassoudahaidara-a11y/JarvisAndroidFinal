@@ -59,7 +59,7 @@ object StudyResponseFormatter {
                     "solution", "réaction", "partie", "zone", "région", "capacité",
                     "masse", "vitesse", "accélération"
                 )
-                val alreadyDetermined = Regex("^(un|une|des|le|la|les|l')\\\\b", RegexOption.IGNORE_CASE)
+                val alreadyDetermined = Regex("^(un|une|des|le|la|les|l')\\b", RegexOption.IGNORE_CASE)
                     .containsMatchIn(predicate)
                 val description = when {
                     alreadyDetermined -> predicate
