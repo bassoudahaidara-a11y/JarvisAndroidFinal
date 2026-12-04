@@ -795,7 +795,7 @@ class JarvisService : Service() {
         val answer: String = when {
             bye -> "À bientôt."
             storyAnswer != null -> storyAnswer
-            t == null -> LocalBrain.unknownReply(cmd)
+            t == null -> LocalBrain.handleStudyOnly(cmd) ?: LocalBrain.unknownReply(cmd)
             else -> {
                 val c = client
                 if (c != null && isOnline()) {
