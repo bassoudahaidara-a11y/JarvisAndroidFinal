@@ -121,9 +121,9 @@ object OfflineStoryLibrary {
         val q = normalize(raw)
         if (listOf("liste des contes", "quels contes", "montre les contes", "affiche les contes")
                 .any { q.contains(it) }) {
-            return "Voici les contes disponibles hors ligne :\\n" +
-                tales.mapIndexed { i, tale -> "\${i + 1}. \${tale.title}" }.joinToString("\\n") +
-                "\\n\\nDites par exemple : « Raconte le conte du baobab en bamanankan » ou « Raconte le deuxième conte en français »."
+            return "Voici les contes disponibles hors ligne :\n" +
+                tales.mapIndexed { i, tale -> "\${i + 1}. \${tale.title}" }.joinToString("\n") +
+                "\n\nDites par exemple : « Raconte le conte du baobab en bamanankan » ou « Raconte le deuxième conte en français »."
         }
 
         val asksStory = listOf("conte", "histoire").any { q.contains(it) } &&
@@ -136,7 +136,7 @@ object OfflineStoryLibrary {
             q.contains("francais") -> Language.FRENCH
             else -> Language.BOTH
         }
-        val number = Regex("""\\b(?:conte\\s*)?(?:numero\\s*)?(1|2|3|premier|premiere|deuxieme|second|troisieme)\\b""")
+        val number = Regex("""\b(?:conte\s*)?(?:numero\s*)?(1|2|3|premier|premiere|deuxieme|second|troisieme)\b""")
             .find(q)?.groupValues?.get(1)
         val index = when (number) {
             "1", "premier", "premiere" -> 0
@@ -152,32 +152,32 @@ object OfflineStoryLibrary {
     }
 
     private fun render(tale: Tale, language: Language): String = buildString {
-        append("CONTE : ").append(tale.title).append("\\n\\n")
+        append("CONTE : ").append(tale.title).append("\n\n")
         when (language) {
             Language.FRENCH -> {
-                append("FRANÇAIS\\n").append(tale.french)
-                append("\\n\\nMorale : ").append(tale.moralFr)
+                append("FRANÇAIS\n").append(tale.french)
+                append("\n\nMorale : ").append(tale.moralFr)
             }
             Language.BAMBARA -> {
-                append("BAMANANKAN\\n").append(tale.bambara)
-                append("\\n\\nKalan / Morale : ").append(tale.moralBm)
+                append("BAMANANKAN\n").append(tale.bambara)
+                append("\n\nKalan / Morale : ").append(tale.moralBm)
             }
             Language.BOTH -> {
-                append("FRANÇAIS\\n").append(tale.french)
-                append("\\n\\nMorale : ").append(tale.moralFr)
-                append("\\n\\n--------------------\\n\\n")
-                append("BAMANANKAN\\n").append(tale.bambara)
-                append("\\n\\nKalan / Morale : ").append(tale.moralBm)
+                append("FRANÇAIS\n").append(tale.french)
+                append("\n\nMorale : ").append(tale.moralFr)
+                append("\n\n--------------------\n\n")
+                append("BAMANANKAN\n").append(tale.bambara)
+                append("\n\nKalan / Morale : ").append(tale.moralBm)
             }
         }
     }
 
     private fun normalize(value: String): String =
         Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-            .replace(Regex("\\\\p{Mn}+"), "")
+            .replace(Regex("\\p{Mn}+"), "")
             .replace('ɛ', 'e')
             .replace('ɔ', 'o')
-            .replace(Regex("[^a-z0-9\\\\s]"), " ")
-            .replace(Regex("\\\\s+"), " ")
+            .replace(Regex("[^a-z0-9\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
             .trim()
 }
