@@ -790,9 +790,11 @@ class JarvisService : Service() {
         if (LocalBrain.isStop(cmd)) { handler.post { stopSpeaking() }; return }
         Bus.thinking = true; Bus.state()
         val bye = LocalBrain.isGoodbye(cmd)
+        val storyAnswer = OfflineStoryLibrary.respond(cmd)
         val t = tools
         val answer: String = when {
             bye -> "À bientôt."
+            storyAnswer != null -> storyAnswer
             t == null -> LocalBrain.unknownReply(cmd)
             else -> {
                 val c = client
