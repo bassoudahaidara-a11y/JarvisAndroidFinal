@@ -158,6 +158,22 @@ object LocalBrain {
         return null
     }
 
+    /**
+     * Répond aux questions scolaires même lorsque les outils du téléphone ne sont pas initialisés.
+     * Cette voie ne déclenche aucune action sur l'appareil.
+     */
+    fun handleStudyOnly(raw: String): String? {
+        for (candidate in OfflinePhraseInterpreter.candidates(raw)) {
+            BiologyEngine.solve(candidate)?.let { return StudyResponseFormatter.format(it, "biologie") }
+            ChemistryEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "chimie"), "chimie") }
+            PhysicsEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "physique"), "physique") }
+            MathEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "mathématiques"), "mathématiques") }
+            OfflineStudyKnowledge.solve(candidate)?.let { return StudyResponseFormatter.format(it, "sciences") }
+            FrenchEngine.solve(candidate)?.let { return it }
+        }
+        return null
+    }
+
     /** Réponse de secours courte : ne prétend pas connaître une demande non comprise. */
     fun unknownReply(raw: String): String {
         val n = normalize(raw)
