@@ -56,9 +56,62 @@ object OfflineStudyKnowledge {
         """\b(c est quoi|c est quoi la|qu est ce que|qu est ce qu|que signifie|que veut dire|definition de|donne la definition de|donne moi la definition de|definis|definis moi|explique moi|explique|explique la|explique le|peux tu m expliquer|parle moi de|quelle est|quel est|qu est ce qui se passe avec|donne moi le sens de|a quoi sert)\b"""
     )
 
+
+    private val examples = mapOf(
+        "force" to "Exemple : pousser un chariot exerce une force sur lui. Si la force résultante vaut 10 N et la masse du chariot 2 kg, alors a = F / m = 10 / 2 = 5 m/s².",
+        "masse" to "Exemple : un sac qui contient 3 kg de riz a une masse de 3 kg, qu'il soit à Bamako ou sur la Lune.",
+        "poids" to "Exemple : pour une masse de 5 kg sur Terre, avec g = 10 N/kg, le poids vaut P = 5 × 10 = 50 N.",
+        "vitesse" to "Exemple : un cycliste parcourt 100 m en 20 s. Sa vitesse moyenne est v = 100 / 20 = 5 m/s.",
+        "acceleration" to "Exemple : une voiture passe de 0 à 20 m/s en 5 s. Son accélération moyenne est a = (20 − 0) / 5 = 4 m/s².",
+        "gravite" to "Exemple : une pomme lâchée près de la surface terrestre tombe parce que la Terre l'attire par gravitation.",
+        "champ de pesanteur" to "Exemple : un objet de masse 2 kg subit près de la Terre un poids d'environ 20 N si g = 10 N/kg.",
+        "energie cinetique" to "Exemple : un objet de 2 kg qui se déplace à 3 m/s possède Ec = ½ × 2 × 3² = 9 J.",
+        "energie potentielle" to "Exemple : un objet de 2 kg placé à 4 m de hauteur possède Ep = 2 × 10 × 4 = 80 J, en prenant le sol comme référence.",
+        "loi d ohm" to "Exemple : si R = 4 Ω et I = 2 A, alors U = R × I = 4 × 2 = 8 V.",
+        "pression" to "Exemple : une force de 100 N répartie sur 2 m² produit p = 100 / 2 = 50 Pa.",
+        "masse volumique" to "Exemple : si 1 m³ d'un matériau a une masse de 800 kg, sa masse volumique est ρ = 800 kg/m³.",
+        "equation" to "Exemple : pour résoudre 2x + 3 = 11, on soustrait 3 : 2x = 8, puis on divise par 2 : x = 4.",
+        "derivee" to "Exemple : si f(x) = x², alors f'(x) = 2x. Au point x = 3, la pente de la tangente vaut 6.",
+        "integrale" to "Exemple : ∫₀² x dx = [x²/2]₀² = 2. L'aire sous la droite y = x entre 0 et 2 vaut 2."
+    )
+
+    private val formulas = mapOf(
+        "force" to "ΣF = m × a (deuxième loi de Newton).",
+        "poids" to "P = m × g.",
+        "vitesse" to "v = d / t (vitesse moyenne).",
+        "acceleration" to "a = (v finale − v initiale) / durée.",
+        "gravite" to "F = G × (m₁ × m₂) / r².",
+        "champ de pesanteur" to "g = P / m.",
+        "energie cinetique" to "Ec = ½ × m × v².",
+        "energie potentielle" to "Ep = m × g × h (près de la surface terrestre).",
+        "travail mecanique" to "W = F × d × cos(θ).",
+        "puissance" to "P = E / t.",
+        "pression" to "p = F / S.",
+        "masse volumique" to "ρ = m / V.",
+        "loi d ohm" to "U = R × I.",
+        "resistance electrique" to "R = U / I (pour un conducteur ohmique).",
+        "equation" to "On effectue la même opération sur les deux membres afin de conserver l'égalité.",
+        "derivee" to "Si f(x) = xⁿ, alors f'(x) = n × xⁿ⁻¹ (pour les fonctions puissances usuelles).",
+        "integrale" to "Si F est une primitive de f, alors ∫ₐᵇ f(x) dx = F(b) − F(a)."
+    )
+
+    private fun findConcept(n: String): String? =
+        (examples.keys + formulas.keys).distinct().firstOrNull { key ->
+            val k = norm(key)
+            Regex("(^| )" + Regex.escape(k) + "( |$)").containsMatchIn(n)
+        }
+
     fun solve(raw: String): String? {
         val n = norm(raw)
         if (n.isBlank()) return null
+        val asksExample = Regex("""\b(exemple|exemples|illustre|illustration)\b""").containsMatchIn(n)
+        val asksFormula = Regex("""\b(formule|formules|relation)\b""").containsMatchIn(n)
+        if (asksExample || asksFormula) {
+            val concept = findConcept(n) ?: return null
+            if (asksExample) examples[concept]?.let { return it }
+            if (asksFormula) formulas[concept]?.let { return "Formule : $it" }
+        }
+
         val asksForConcept = askPattern.containsMatchIn(n) ||
             Regex("""\b(explique|definition|definis)\b""").containsMatchIn(n)
         if (!asksForConcept) return null
