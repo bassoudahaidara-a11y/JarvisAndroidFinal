@@ -109,6 +109,17 @@ object OfflinePhraseInterpreter {
         }
         if (aliasExpanded != normalized) result.add(aliasExpanded)
 
+        // Ramène les variantes lexicales reconnues à leur notion canonique.
+        // Exemple : « prouve » / « établir » deviennent « demontrer ».
+        val canonicalTokens = normalized.split(" ").map { token ->
+            val bare = token.trim('.', ',', ';', ':', '?', '!')
+            FrenchEngine.canonicalWord(bare) ?: bare
+        }
+        val canonicalSentence = canonicalTokens.joinToString(" ").trim()
+        if (canonicalSentence.isNotBlank() && canonicalSentence != normalized) {
+            result.add(canonicalSentence)
+        }
+
         val tokens = normalized.split(" ").filter { it.isNotBlank() }
         val kept = tokens.filter { token ->
             val bare = token.trim('.', ',', ';', ':', '?', '!')
