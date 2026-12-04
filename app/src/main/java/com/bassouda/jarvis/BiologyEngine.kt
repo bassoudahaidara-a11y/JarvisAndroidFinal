@@ -25,7 +25,7 @@ object BiologyEngine {
     private fun has(s: String, words: String): Boolean =
         words.split("|").any { word ->
             val w = word.trim()
-            w.isNotEmpty() && Regex("(^|\\\\s)" + Regex.escape(w) + "($|\\\\s)").containsMatchIn(s)
+            w.isNotEmpty() && Regex("(^|\\s)" + Regex.escape(w) + "($|\\s)").containsMatchIn(s)
         }
 
     private fun section(title: String, body: String): String = "$title\n$body"
