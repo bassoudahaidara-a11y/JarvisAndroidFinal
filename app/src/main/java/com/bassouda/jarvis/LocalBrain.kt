@@ -165,9 +165,14 @@ object LocalBrain {
      * Cette voie ne déclenche aucune action sur l'appareil.
      */
     fun handleStudyOnly(raw: String): String? {
+        // Une demande explicite d'exemple ou de formule doit être traitée par
+        // la bibliothèque pédagogique avant les moteurs de calcul. Ceux-ci peuvent
+        // reconnaître le mot « vitesse » sans disposer des données d'un exercice.
+        OfflineStudyKnowledge.solve(raw)?.let {
+            return StudyResponseFormatter.format(it, "sciences")
+        }
+
         for (candidate in OfflinePhraseInterpreter.candidates(raw)) {
-            // Priorité aux moteurs spécialisés avant la biologie, pour éviter qu'un mot
-            // courant comme « vitesse » ou « masse » soit capté par un moteur trop large.
             ChemistryEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "chimie"), "chimie") }
             PhysicsEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "physique"), "physique") }
             MathEngine.solve(candidate)?.let { return StudyResponseFormatter.format(addStudyExplanation(it, "mathématiques"), "mathématiques") }
