@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install test dependency
-        run: pip install torch
+        run: pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
       - name: Check Python syntax
         run: python -m py_compile brain/model.py brain/train_tokenizer.py brain/train.py brain/chat.py brain/finetune.py brain/prepare_corpus.py brain/prepare_instructions.py brain/test_model.py brain/test_prepare_corpus.py brain/test_prepare_instructions.py
       - name: Test original neural architecture and corpus pipeline
