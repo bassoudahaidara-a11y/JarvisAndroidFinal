@@ -41,13 +41,13 @@ Ne placez dans `data/raw/` que des textes que vous avez le droit d'utiliser : vo
 
 Pour exécuter les tests de l'architecture et du préparateur de corpus, depuis la racine du dépôt :
 
-\`\`\`bash
+```bash
 pip install torch
 cd brain
 python -m unittest -v test_model.py test_prepare_corpus.py
-\`\`\`
+```
 
-La méthode \`estimated_parameter_count()\` calcule la taille de la configuration cible sans allouer le réseau de 1,3B en mémoire. La méthode \`generate()\` permet de tester la génération sur un petit réseau ; elle recalcule le contexte à chaque token et n'est pas encore optimisée pour une utilisation mobile.
+La méthode `estimated_parameter_count()` calcule la taille de la configuration cible sans allouer le réseau de 1,3B en mémoire. La méthode `generate()` permet de tester la génération sur un petit réseau ; elle recalcule le contexte à chaque token et n'est pas encore optimisée pour une utilisation mobile.
 
 ## État honnête
 
