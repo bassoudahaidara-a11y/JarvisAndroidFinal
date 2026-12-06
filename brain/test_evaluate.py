@@ -1,5 +1,5 @@
 import unittest
-from evaluate import normalize_answer, score_answer, summarize
+from evaluate import assert_sources_disjoint, normalize_answer, score_answer, summarize
 
 class EvaluationTests(unittest.TestCase):
     def test_normalization_is_case_and_punctuation_insensitive(self):
@@ -28,6 +28,24 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(report["by_group"]["subject:physics"]["examples"], 2)
         self.assertEqual(report["by_group"]["topic:forces"]["exact_match"], 0.0)
         self.assertEqual(len(report["errors"]), 1)
+
+    def test_training_and_evaluation_sources_must_be_disjoint(self):
+        import json, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            training = Path(directory) / "train.jsonl"
+            training.write_text(json.dumps({"source_id":"shared-course"}) + "\\n", encoding="utf-8")
+            rows = [{"source_id":"shared-course"}]
+            with self.assertRaises(ValueError):
+                assert_sources_disjoint(rows, training)
+
+    def test_disjoint_sources_are_accepted(self):
+        import json, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            training = Path(directory) / "train.jsonl"
+            training.write_text(json.dumps({"source_id":"train-course"}) + "\\n", encoding="utf-8")
+            assert_sources_disjoint([{"source_id":"heldout-course"}], training)
 
 if __name__ == "__main__":
     unittest.main()
