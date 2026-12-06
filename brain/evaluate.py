@@ -5,7 +5,6 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-import sentencepiece as spm
 import torch
 
 from model import BassoudaBrain, BrainConfig
@@ -14,7 +13,7 @@ REQUIRED = ("instruction", "reference", "subject", "level", "topic", "source_id"
 
 def normalize_answer(value: str) -> str:
     value = unicodedata.normalize("NFC", value).casefold()
-    value = re.sub(r"[^\\w\\s]", " ", value, flags=re.UNICODE)
+    value = re.sub(r"[^\w\s]", " ", value, flags=re.UNICODE)
     return " ".join(value.split())
 
 def score_answer(prediction: str, reference: str) -> dict[str, float]:
@@ -82,6 +81,8 @@ def main() -> None:
     parser.add_argument("--temperature", type=float, default=0.2)
     parser.add_argument("--top-k", type=int, default=40)
     parser.add_argument("--seed", type=int, default=42)
+    import sentencepiece as spm
+
     args = parser.parse_args()
     if args.max_new_tokens < 1 or args.temperature <= 0 or args.top_k < 0:
         raise SystemExit("Paramètres de génération invalides.")
