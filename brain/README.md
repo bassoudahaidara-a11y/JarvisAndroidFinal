@@ -1,0 +1,43 @@
+# Bassouda Brain — architecture originale
+
+Ce dossier est la première base technique du cerveau neuronal de Bassouda. Il ne contient aucun poids préentraîné et ne télécharge aucun modèle externe : l'architecture et les poids seront créés et appris à partir de zéro.
+
+## Architecture initiale
+
+- Modèle autorégressif de type Transformer décodeur.
+- Configuration cible : 24 blocs, largeur 2 048, 16 têtes, vocabulaire SentencePiece de 32 000 unités.
+- Embeddings de tokens et de positions appris, normalisation RMS, attention causale et réseau feed-forward SwiGLU.
+- Poids d'embedding et de sortie partagés.
+- Tokenizer BPE entraîné sur le corpus du projet.
+- Entraînement supervisé à partir de textes préparés par le projet.
+
+La configuration cible est d'environ 1,3 milliard de paramètres. Le nombre réel est calculé par le code ; il ne signifie pas que ces paramètres ont déjà été entraînés.
+
+## Étapes
+
+1. Constituer un corpus légal, propre et de bonne qualité : français général, français scolaire, mathématiques, physique, chimie, biologie, et plus tard Bamanankan.
+2. Entraîner le tokenizer depuis ce corpus.
+3. Entraîner les poids depuis une initialisation aléatoire sur des GPU adaptés.
+4. Évaluer les réponses, corriger les données et poursuivre l'entraînement.
+5. Exporter une version optimisée, puis développer et tester son moteur d'inférence Android.
+6. Garder les moteurs Kotlin spécialisés comme vérificateurs et solutions de secours.
+
+## Entraînement
+
+Environnement de développement recommandé : Linux avec Python 3.11+, PyTorch récent, SentencePiece et GPU NVIDIA. Le téléphone Android et l'ancien PC de 4 Go ne peuvent pas entraîner ce modèle de cette taille. Le script fourni est une base d'entraînement mono-GPU pour valider le pipeline ; un entraînement cible à 1,3B nécessitera ensuite une stratégie distribuée (FSDP ou équivalent), plusieurs GPU et beaucoup de mémoire.
+
+Préparer un fichier texte UTF-8 contenant les données autorisées, une conversation ou un document par ligne dans `data/corpus.txt`, puis :
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r brain/requirements.txt
+python brain/train_tokenizer.py --input data/corpus.txt --output brain/tokenizer
+python brain/train.py --corpus data/corpus.txt --tokenizer brain/tokenizer/bassouda.model
+```
+
+Pour vérifier rapidement le code sans charger le grand modèle, créer un petit fichier de configuration de test avec par exemple 2 couches et une dimension de 128.
+
+## État honnête
+
+Cette première étape crée l'architecture et le pipeline source. Aucun modèle neuronal entraîné n'est livré à ce stade, aucun milliard de poids n'a encore été appris, et l'application Android n'utilise pas encore ce réseau. Ces étapes nécessitent le corpus, le calcul GPU, des évaluations, puis l'intégration et la validation sur le téléphone. Ne pas présenter une compilation Android comme preuve que le cerveau est entraîné.
