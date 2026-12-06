@@ -23,6 +23,14 @@ class AuditDatasetTests(unittest.TestCase):
             "verified": True,
         }
 
+    def test_empty_training_dataset_is_not_approved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "train.jsonl"
+            path.write_text("", encoding="utf-8")
+            report = audit_dataset(path)
+            self.assertFalse(report["ready_for_review"])
+            self.assertIn("empty_training_set", [item["type"] for item in report["issues"]])
+
     def test_clean_dataset_passes_review(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "train.jsonl"
