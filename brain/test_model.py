@@ -61,6 +61,14 @@ class BassoudaBrainTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.model(tokens)
 
+    def test_rejects_invalid_dropout(self):
+        invalid = BrainConfig(
+            vocab_size=32, max_seq_len=8, d_model=16,
+            n_layers=1, n_heads=4, d_ff=32, dropout=1.0,
+        )
+        with self.assertRaises(ValueError):
+            invalid.validate()
+
     def test_rejects_incompatible_attention_dimensions(self):
         invalid = BrainConfig(
             vocab_size=32, max_seq_len=8, d_model=30,
