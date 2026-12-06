@@ -1,0 +1,25 @@
+name: Original brain source checks
+
+on:
+  push:
+    branches: [original-brain-foundation]
+    paths:
+      - "brain/**"
+      - ".github/workflows/brain-source-check.yml"
+  pull_request:
+    paths:
+      - "brain/**"
+      - ".github/workflows/brain-source-check.yml"
+
+jobs:
+  python-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check Python syntax
+        run: python -m py_compile brain/model.py brain/train_tokenizer.py brain/train.py
+      - name: Check model configuration
+        run: python -c "import json; c=json.load(open('brain/config.json')); assert c['d_model'] % c['n_heads'] == 0; assert c['n_layers'] > 0; print('Configuration OK')"
