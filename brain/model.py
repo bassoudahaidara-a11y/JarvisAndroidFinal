@@ -44,6 +44,8 @@ class BrainConfig:
         if min(self.vocab_size, self.max_seq_len, self.d_model,
                self.n_layers, self.n_heads, self.d_ff) <= 0:
             raise ValueError("Les dimensions du modèle doivent être positives")
+        if not 0.0 <= self.dropout < 1.0:
+            raise ValueError("dropout doit être compris entre 0 inclus et 1 exclu")
 
 
 class RMSNorm(nn.Module):
@@ -121,9 +123,9 @@ class BassoudaBrain(nn.Module):
         )
         self.final_norm = RMSNorm(config.d_model)
         self.output = nn.Linear(config.d_model, config.vocab_size, bias=False)
+        self.apply(self._initialize)
         if config.tie_embeddings:
             self.output.weight = self.token_embedding.weight
-        self.apply(self._initialize)
 
     @staticmethod
     def _initialize(module: nn.Module) -> None:
