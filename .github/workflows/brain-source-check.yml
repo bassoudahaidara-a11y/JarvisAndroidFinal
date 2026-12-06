@@ -27,3 +27,30 @@ jobs:
         run: cd brain && python -m unittest -v test_model.py test_prepare_corpus.py test_prepare_instructions.py test_audit_dataset.py test_audit_curriculum.py test_evaluate.py
       - name: Check model configuration
         run: python -c "import json; c=json.load(open('brain/config.json')); assert c['d_model'] % c['n_heads'] == 0; assert c['n_layers'] > 0; print('Configuration OK')"
+
+  android-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Compile Android debug APK and run unit tests
+        run: gradle --no-daemon assembleDebug testDebugUnitTest
+      - name: Upload Android debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-original-brain-branch-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
