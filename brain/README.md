@@ -24,7 +24,7 @@ La configuration cible contient exactement 1 300 858 880 paramètres entraînabl
 
 ## Entraînement
 
-Environnement de développement recommandé : Linux avec Python 3.11+, PyTorch récent, SentencePiece et GPU NVIDIA. Le téléphone Android et l'ancien PC de 4 Go ne peuvent pas entraîner ce modèle de cette taille. Le script fourni est une base d'entraînement mono-GPU pour valider le pipeline ; un entraînement cible à 1,3B nécessitera ensuite une stratégie distribuée (FSDP ou équivalent), plusieurs GPU et beaucoup de mémoire.
+Environnement de développement recommandé : Linux avec Python 3.11+, PyTorch récent, SentencePiece et GPU NVIDIA. Le téléphone Android et l'ancien PC de 4 Go ne peuvent pas entraîner ce modèle de cette taille. Le script fourni est une base d'entraînement mono-GPU pour valider le pipeline. Il prend en charge fp32/fp16/bf16, les checkpoints de reprise et l'activation du gradient checkpointing pour réduire la mémoire au prix d'un calcul plus lent. Un entraînement cible à 1,3B nécessitera malgré cela une stratégie distribuée (FSDP ou équivalent), plusieurs GPU et beaucoup de mémoire.
 
 Préparer un fichier texte UTF-8 contenant les données autorisées, une conversation ou un document par ligne dans `data/corpus.txt`, puis :
 
@@ -35,6 +35,10 @@ pip install -r brain/requirements.txt
 python brain/prepare_corpus.py --input data/raw/francais data/raw/sciences --output data/corpus.txt
 python brain/train_tokenizer.py --input data/corpus.txt --output brain/tokenizer
 python brain/train.py --corpus data/corpus.txt --tokenizer brain/tokenizer/bassouda.model
+# Reprendre un entraînement interrompu :
+python brain/train.py --corpus data/corpus.txt --tokenizer brain/tokenizer/bassouda.model --resume brain/checkpoints/bassouda-step-1000.pt
+# Tester un checkpoint entraîné :
+python brain/chat.py --checkpoint brain/checkpoints/bassouda-step-1000.pt --tokenizer brain/tokenizer/bassouda.model --prompt "Explique la gravité."
 ```
 
 Ne placez dans `data/raw/` que des textes que vous avez le droit d'utiliser : vos propres cours et notes, des textes du domaine public ou des ressources dont la licence autorise explicitement l'entraînement. Le préparateur retire les paragraphes trop courts ou trop longs, normalise le texte et élimine les doublons exacts ; il ne vérifie pas automatiquement les droits d'auteur ni la qualité scientifique. Faites relire les contenus importants.
@@ -47,7 +51,7 @@ cd brain
 python -m unittest -v test_model.py test_prepare_corpus.py
 ```
 
-La méthode `estimated_parameter_count()` calcule la taille de la configuration cible sans allouer le réseau de 1,3B en mémoire. La méthode `generate()` permet de tester la génération sur un petit réseau ; elle recalcule le contexte à chaque token et n'est pas encore optimisée pour une utilisation mobile.
+La méthode `estimated_parameter_count()` calcule la taille de la configuration cible sans allouer le réseau de 1,3B en mémoire. La méthode `generate()` permet de tester la génération ; elle recalcule le contexte à chaque token et n'est pas encore optimisée pour une utilisation mobile. `chat.py` sert à interroger un checkpoint après entraînement. Le mode de reprise restaure les poids, l'optimiseur et les états aléatoires enregistrés.
 
 ## État honnête
 
