@@ -44,7 +44,7 @@ class EvaluationTests(unittest.TestCase):
         from pathlib import Path
         with tempfile.TemporaryDirectory() as directory:
             training = Path(directory) / "train.jsonl"
-            training.write_text(json.dumps({"source_id":"train-course"}) + "\\n", encoding="utf-8")
+            training.write_text(json.dumps({"source_id":"train-course"}) + "\n", encoding="utf-8")
             assert_sources_disjoint([{"source_id":"heldout-course"}], training)
 
 if __name__ == "__main__":
