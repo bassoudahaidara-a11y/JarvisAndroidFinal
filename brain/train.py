@@ -116,6 +116,7 @@ def main() -> None:
         raise SystemExit("Chaque partition doit contenir au moins max_seq_len + 2 tokens.")
 
     model = BassoudaBrain(config).to(device)
+    model.gradient_checkpointing = bool(config_data.get("gradient_checkpointing", False))
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=float(config_data.get("learning_rate", 1e-4)),
@@ -155,8 +156,8 @@ def main() -> None:
     print("Attention : ce script mono-GPU n'est pas suffisant pour entraîner la cible 1,3B.")
 
     amp_dtype = torch.bfloat16 if precision == "bf16" else torch.float16
-    scaler = torch.amp.GradScaler(
-        "cuda", enabled=(device.type == "cuda" and precision == "fp16")
+    scaler = torch.cuda.amp.GradScaler(
+        enabled=(device.type == "cuda" and precision == "fp16")
     )
 
     model.train()
