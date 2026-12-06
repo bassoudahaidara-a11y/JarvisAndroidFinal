@@ -22,6 +22,24 @@ La configuration cible contient exactement 1 300 858 880 paramètres entraînabl
 5. Exporter une version optimisée, puis développer et tester son moteur d'inférence Android.
 6. Garder les moteurs Kotlin spécialisés comme vérificateurs et solutions de secours.
 
+## Contrôle de provenance et de fuite des données
+
+Avant de lancer l'entraînement, chaque exemple question-réponse doit être accompagné de métadonnées : `source_id` (identifiant stable du cours ou document), `license` (licence ou origine autorisant l'usage), et `verified` (`true` uniquement après vérification humaine du contenu). Exemple :
+
+```json
+{"instruction":"Définis la masse.","response":"La masse mesure l'inertie d'un corps.","source_id":"cours-physique-01","license":"user-created","verified":true}
+```
+
+L'auditeur ne devine pas les droits d'utilisation : il signale les métadonnées absentes et les réponses non vérifiées. Il détecte aussi les paires dupliquées et les identifiants de source présents dans les deux ensembles, afin d'éviter une fuite entre entraînement et validation.
+
+```bash
+python brain/audit_dataset.py --train data/train.jsonl --validation data/validation.jsonl
+# Mode strict : code de sortie non nul si un problème est détecté
+python brain/audit_dataset.py --train data/train.jsonl --validation data/validation.jsonl --strict
+```
+
+Une sortie sans problème signifie seulement que les contrôles automatiques sont passés ; elle ne certifie ni la vérité scientifique ni la validité juridique d'une licence. Une relecture humaine reste nécessaire.
+
 ## Entraînement
 
 Environnement de développement recommandé : Linux avec Python 3.11+, PyTorch récent, SentencePiece et GPU NVIDIA. Le téléphone Android et l'ancien PC de 4 Go ne peuvent pas entraîner ce modèle de cette taille. Le script fourni est une base d'entraînement mono-GPU pour valider le pipeline. Il prend en charge fp32/fp16/bf16, les checkpoints de reprise et l'activation du gradient checkpointing pour réduire la mémoire au prix d'un calcul plus lent. Un entraînement cible à 1,3B nécessitera malgré cela une stratégie distribuée (FSDP ou équivalent), plusieurs GPU et beaucoup de mémoire.
