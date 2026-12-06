@@ -73,10 +73,10 @@ La méthode `estimated_parameter_count()` calcule la taille de la configuration 
 
 ## Apprentissage question-réponse (après le pré-entraînement)
 
-Le cerveau doit ensuite apprendre le format de dialogue à partir d'exemples rédigés et vérifiés. Chaque ligne de `data/raw/questions_reponses.jsonl` doit être un objet JSON avec deux champs texte : `instruction` et `response`. Exemple de structure (à remplacer par des réponses pédagogiques vérifiées) :
+Le cerveau doit ensuite apprendre le format de dialogue à partir d'exemples rédigés et vérifiés. Chaque ligne de `data/raw/questions_reponses.jsonl` doit contenir `instruction` et `response`. Ajoute aussi les métadonnées `source_id`, `license`, `verified`, `subject` et, si disponible, `source_url`. Le préparateur conserve ces champs afin que l'audit puisse les vérifier. Exemple de structure (réponse illustrative, à faire vérifier avant de marquer `verified` à `true`) :
 
 ```json
-{"instruction":"Explique la gravité.","response":"La gravité est ..."}
+{"instruction":"Explique la gravité.","response":"La gravité est ...","source_id":"mes-notes-physique-01","license":"user-created","verified":false,"subject":"physics"}
 ```
 
 Préparer puis ajuster le checkpoint maison :
