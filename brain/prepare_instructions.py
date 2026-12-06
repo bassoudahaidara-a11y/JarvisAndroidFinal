@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-METADATA_FIELDS = ("source_id", "license", "verified", "subject", "source_url")
+METADATA_FIELDS = ("source_id", "license", "verified", "subject", "level", "topic", "source_url")
 
 
 def prepare(input_path: Path, output_path: Path,
