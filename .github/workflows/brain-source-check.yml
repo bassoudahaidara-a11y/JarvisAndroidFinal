@@ -23,7 +23,7 @@ jobs:
         run: pip install torch
       - name: Check Python syntax
         run: python -m py_compile brain/model.py brain/train_tokenizer.py brain/train.py brain/test_model.py
-      - name: Test original neural architecture
-        run: cd brain && python -m unittest -v test_model.py
+      - name: Test original neural architecture and corpus pipeline
+        run: cd brain && python -m unittest -v test_model.py test_prepare_corpus.py
       - name: Check model configuration
         run: python -c "import json; c=json.load(open('brain/config.json')); assert c['d_model'] % c['n_heads'] == 0; assert c['n_layers'] > 0; print('Configuration OK')"
