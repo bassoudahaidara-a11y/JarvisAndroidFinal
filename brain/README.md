@@ -101,12 +101,12 @@ L'ajustement supervisé vient après le pré-entraînement ; il ne transforme pa
 
 ## Évaluation sur des questions inédites
 
-Créer un fichier JSONL séparé pour l’évaluation. Chaque ligne doit contenir `instruction`, `reference`, `subject`, `level`, `topic`, `source_id`, `license` et `verified: true`. Les questions et références doivent être vérifiées et ne pas avoir servi à l’entraînement. Ne pas marquer une réponse comme vérifiée sans contrôle humain.
+Créer un fichier JSONL séparé pour l’évaluation. Chaque ligne doit contenir `instruction`, `reference`, `subject`, `level`, `topic`, `source_id`, `license` et `verified: true`. Les questions et références doivent être vérifiées et ne pas avoir servi à l’entraînement. Le paramètre `--training-data` compare les `source_id` et bloque les sources communes. Ne pas marquer une réponse comme vérifiée sans contrôle humain.
 
 Après avoir entraîné un checkpoint, lancer :
 
 ```bash
-python brain/evaluate.py --dataset data/evaluation.jsonl --checkpoint brain/checkpoints/bassouda-step-1000.pt --tokenizer brain/tokenizer/bassouda.model --report reports/evaluation.json
+python brain/evaluate.py --dataset data/evaluation.jsonl --training-data data/instructions.jsonl --checkpoint brain/checkpoints/bassouda-step-1000.pt --tokenizer brain/tokenizer/bassouda.model --report reports/evaluation.json
 ```
 
 Le rapport donne le score exact normalisé et le chevauchement de mots (précision, rappel, F1), globalement et par matière, niveau et thème. Il liste les réponses différentes de la référence pour révision. Ces mesures sont lexicales : elles ne prouvent pas la vérité scientifique, ne comprennent pas les synonymes et ne remplacent pas une correction humaine.
