@@ -17,6 +17,13 @@ class BassoudaBrainTests(unittest.TestCase):
         )
         self.model = BassoudaBrain(self.config)
 
+    def test_target_configuration_reaches_about_1_3_billion_parameters(self):
+        target = BrainConfig(
+            vocab_size=32000, max_seq_len=1024, d_model=2048,
+            n_layers=24, n_heads=16, d_ff=5632,
+        )
+        self.assertEqual(target.estimated_parameter_count(), 1_300_858_880)
+
     def test_forward_returns_one_logit_vector_per_token(self):
         tokens = torch.randint(0, self.config.vocab_size, (2, 7))
         logits = self.model(tokens)
