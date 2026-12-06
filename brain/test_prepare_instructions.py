@@ -18,6 +18,8 @@ class InstructionPreparationTests(unittest.TestCase):
                 "license": "user-created",
                 "verified": True,
                 "subject": "physics",
+                "level": "11eme",
+                "topic": "gravitation",
                 "source_url": "https://example.invalid/source",
             }
             source.write_text(
@@ -39,6 +41,8 @@ class InstructionPreparationTests(unittest.TestCase):
             self.assertEqual(cleaned["license"], "user-created")
             self.assertIs(cleaned["verified"], True)
             self.assertEqual(cleaned["subject"], "physics")
+            self.assertEqual(cleaned["level"], "11eme")
+            self.assertEqual(cleaned["topic"], "gravitation")
             self.assertEqual(cleaned["source_url"], "https://example.invalid/source")
 
     def test_rejects_dataset_without_valid_pairs(self):
