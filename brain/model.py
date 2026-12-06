@@ -132,6 +132,40 @@ class BassoudaBrain(nn.Module):
             x = block(x)
         return self.output(self.final_norm(x))
 
+    @torch.no_grad()
+    def generate(
+        self,
+        token_ids: torch.Tensor,
+        max_new_tokens: int = 80,
+        temperature: float = 0.8,
+        top_k: int = 40,
+        eos_token_id: int | None = None,
+    ) -> torch.Tensor:
+        """Génère une suite de tokens ; méthode simple sans cache KV."""
+        if token_ids.ndim != 2 or token_ids.shape[1] == 0:
+            raise ValueError("token_ids doit avoir la forme [batch, séquence non vide]")
+        if max_new_tokens < 0 or temperature <= 0 or top_k < 0:
+            raise ValueError("Paramètres de génération invalides")
+
+        was_training = self.training
+        self.eval()
+        generated = token_ids
+        try:
+            for _ in range(max_new_tokens):
+                context = generated[:, -self.config.max_seq_len:]
+                logits = self(context)[:, -1, :] / temperature
+                if top_k > 0:
+                    cutoff = torch.topk(logits, min(top_k, logits.size(-1))).values[:, -1, None]
+                    logits = logits.masked_fill(logits < cutoff, float("-inf"))
+                probabilities = F.softmax(logits.float(), dim=-1)
+                next_token = torch.multinomial(probabilities, num_samples=1)
+                generated = torch.cat((generated, next_token), dim=1)
+                if eos_token_id is not None and torch.all(next_token == eos_token_id):
+                    break
+        finally:
+            self.train(was_training)
+        return generated
+
     def parameter_count(self, trainable_only: bool = True) -> int:
         return sum(
             parameter.numel()
