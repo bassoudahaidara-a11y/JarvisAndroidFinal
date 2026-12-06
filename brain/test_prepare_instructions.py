@@ -7,11 +7,19 @@ from prepare_instructions import prepare
 
 
 class InstructionPreparationTests(unittest.TestCase):
-    def test_keeps_valid_pairs_and_removes_duplicates(self):
+    def test_keeps_valid_pairs_removes_duplicates_and_preserves_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / "raw.jsonl"
-            item = {"instruction": "  Explique   la gravité. ", "response": " La gravité attire les masses. "}
+            item = {
+                "instruction": "  Explique   la gravité. ",
+                "response": " La gravité attire les masses. ",
+                "source_id": "cours-physique-01",
+                "license": "user-created",
+                "verified": True,
+                "subject": "physics",
+                "source_url": "https://example.invalid/source",
+            }
             source.write_text(
                 json.dumps(item) + "\n" + json.dumps(item) + "\n"
                 + '{"instruction": 12, "response": "incorrect"}\n',
@@ -27,6 +35,11 @@ class InstructionPreparationTests(unittest.TestCase):
             cleaned = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(cleaned["instruction"], "Explique la gravité.")
             self.assertEqual(cleaned["response"], "La gravité attire les masses.")
+            self.assertEqual(cleaned["source_id"], "cours-physique-01")
+            self.assertEqual(cleaned["license"], "user-created")
+            self.assertIs(cleaned["verified"], True)
+            self.assertEqual(cleaned["subject"], "physics")
+            self.assertEqual(cleaned["source_url"], "https://example.invalid/source")
 
     def test_rejects_dataset_without_valid_pairs(self):
         with tempfile.TemporaryDirectory() as directory:
