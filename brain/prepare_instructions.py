@@ -1,10 +1,13 @@
-"""Valide et déduplique un corpus JSONL de paires question-réponse."""
+"""Valide et déduplique un corpus JSONL sans perdre sa provenance."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
 from pathlib import Path
+from typing import Any
+
+METADATA_FIELDS = ("source_id", "license", "verified", "subject", "source_url")
 
 
 def prepare(input_path: Path, output_path: Path,
@@ -13,7 +16,7 @@ def prepare(input_path: Path, output_path: Path,
         raise ValueError("Les limites doivent être positives.")
 
     seen: set[str] = set()
-    kept: list[dict[str, str]] = []
+    kept: list[dict[str, Any]] = []
     invalid = duplicate = 0
 
     with input_path.open("r", encoding="utf-8-sig") as stream:
@@ -43,13 +46,22 @@ def prepare(input_path: Path, output_path: Path,
                 continue
 
             digest = hashlib.sha256(
-                (instruction + "\0" + response).encode("utf-8")
+                (instruction.casefold() + "\0" + response.casefold()).encode("utf-8")
             ).hexdigest()
             if digest in seen:
                 duplicate += 1
                 continue
             seen.add(digest)
-            kept.append({"instruction": instruction, "response": response})
+
+            cleaned: dict[str, Any] = {
+                "instruction": instruction,
+                "response": response,
+            }
+            # Preserve the audit metadata; do not invent missing values.
+            for field in METADATA_FIELDS:
+                if field in item:
+                    cleaned[field] = item[field]
+            kept.append(cleaned)
 
     if not kept:
         raise ValueError("Aucune paire question-réponse valide trouvée.")
