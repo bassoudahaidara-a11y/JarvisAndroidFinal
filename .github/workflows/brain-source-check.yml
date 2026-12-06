@@ -22,7 +22,7 @@ jobs:
       - name: Install test dependency
         run: pip install torch
       - name: Check Python syntax
-        run: python -m py_compile brain/model.py brain/train_tokenizer.py brain/train.py brain/prepare_corpus.py brain/test_model.py brain/test_prepare_corpus.py
+        run: python -m py_compile brain/model.py brain/train_tokenizer.py brain/train.py brain/chat.py brain/prepare_corpus.py brain/test_model.py brain/test_prepare_corpus.py
       - name: Test original neural architecture and corpus pipeline
         run: cd brain && python -m unittest -v test_model.py test_prepare_corpus.py
       - name: Check model configuration
