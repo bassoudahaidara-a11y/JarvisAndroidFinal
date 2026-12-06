@@ -66,6 +66,11 @@ def main() -> None:
     all_tokens = load_tokens(Path(args.corpus), Path(args.tokenizer))
     split = max(1, int(len(all_tokens) * 0.98))
     train_data, val_data = all_tokens[:split], all_tokens[split:]
+    if len(train_data) < config.max_seq_len + 2:
+        raise SystemExit(
+            f"Corpus trop court : il faut au moins {config.max_seq_len + 2} tokens "
+            "après tokenisation pour cette longueur de séquence. Ajoutez des textes."
+        )
     if len(val_data) < config.max_seq_len + 2:
         val_data = train_data
     model = BassoudaBrain(config).to(device)
