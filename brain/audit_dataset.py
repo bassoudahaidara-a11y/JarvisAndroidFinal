@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
 import sys
 import unicodedata
 from collections import Counter
@@ -95,6 +94,9 @@ def audit_dataset(train_path: Path, validation_path: Path | None = None) -> dict
                 else:
                     seen[digest] = location
         return sources
+
+    if not train:
+        issues.append({"type": "empty_training_set"})
 
     train_sources = inspect(train, "train")
     validation_sources = inspect(validation, "validation")
