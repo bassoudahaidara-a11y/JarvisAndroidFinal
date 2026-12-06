@@ -11,7 +11,7 @@ Ce dossier est la première base technique du cerveau neuronal de Bassouda. Il n
 - Tokenizer BPE entraîné sur le corpus du projet.
 - Entraînement supervisé à partir de textes préparés par le projet.
 
-La configuration cible est d'environ 1,3 milliard de paramètres. Le nombre réel est calculé par le code ; il ne signifie pas que ces paramètres ont déjà été entraînés.
+La configuration cible contient exactement 1 300 957 184 paramètres entraînables selon cette architecture (embeddings partagés inclus). Ce nombre est calculé à partir des dimensions ; il ne signifie pas que ces paramètres ont déjà été entraînés.
 
 ## Étapes
 
