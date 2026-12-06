@@ -136,8 +136,10 @@ def main() -> None:
         raise SystemExit("max-steps, accumulation, batch-size et save-every doivent être positifs.")
 
     start_step = 0
+    resume_checkpoint = None
     if args.resume:
-        checkpoint = torch.load(args.resume, map_location=device, weights_only=False)
+        resume_checkpoint = torch.load(args.resume, map_location=device, weights_only=False)
+        checkpoint = resume_checkpoint
         if checkpoint.get("config") != config_data:
             raise SystemExit("Le checkpoint et la configuration actuelle ne correspondent pas.")
         model.load_state_dict(checkpoint["model"])
@@ -159,6 +161,8 @@ def main() -> None:
     scaler = torch.cuda.amp.GradScaler(
         enabled=(device.type == "cuda" and precision == "fp16")
     )
+    if resume_checkpoint and "scaler" in resume_checkpoint:
+        scaler.load_state_dict(resume_checkpoint["scaler"])
 
     model.train()
     for step in range(start_step + 1, start_step + max_steps + 1):
@@ -198,6 +202,7 @@ def main() -> None:
                 "config": config_data,
                 "model": model.state_dict(),
                 "optimizer": optimizer.state_dict(),
+                "scaler": scaler.state_dict(),
                 "validation_loss": val_loss,
                 "torch_rng_state": torch.get_rng_state(),
                 "python_rng_state": random.getstate(),
