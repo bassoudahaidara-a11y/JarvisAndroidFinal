@@ -26,6 +26,8 @@ def main() -> None:
     config = BrainConfig.from_dict(config_data)
     config.validate()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cpu" and config.d_model >= 1024:
+        raise SystemExit("La configuration cible est trop grande pour cette machine CPU. Utilisez un petit modèle de test ou un GPU adapté.")
 
     checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=False)
     if checkpoint.get("config") != config_data:
