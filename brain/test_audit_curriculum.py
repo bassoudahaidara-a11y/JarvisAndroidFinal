@@ -4,7 +4,7 @@ from audit_curriculum import audit_curriculum
 
 class CurriculumAuditTests(unittest.TestCase):
     def write_rows(self, path, rows):
-        path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows), encoding="utf-8")
+        path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
 
     def test_valid_curriculum_is_grouped(self):
         with tempfile.TemporaryDirectory() as directory:
