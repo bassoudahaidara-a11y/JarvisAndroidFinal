@@ -1,13 +1,12 @@
-"""Pipeline de pré-entraînement causal depuis une initialisation aléatoire.
+"""Pré-entraînement causal depuis une initialisation aléatoire.
 
-Ce script mono-GPU sert à valider le pipeline et à entraîner des configurations
-réduites. La configuration cible ~1,3B nécessite un entraînement distribué.
+Le mode mono-GPU sert aux petites configurations et à valider le pipeline.
+La cible 1,3B exige un entraînement distribué et des GPU à grande mémoire.
 """
 from __future__ import annotations
 
 import argparse
 import json
-import math
 import random
 from pathlib import Path
 
@@ -35,10 +34,34 @@ def load_tokens(corpus: Path, tokenizer_path: Path) -> torch.Tensor:
 def get_batch(data: torch.Tensor, batch_size: int, seq_len: int,
               device: torch.device) -> tuple[torch.Tensor, torch.Tensor]:
     max_start = len(data) - seq_len - 1
+    if max_start < 0:
+        raise ValueError("Corpus trop court pour la longueur de séquence demandée.")
     starts = torch.randint(0, max_start + 1, (batch_size,))
     x = torch.stack([data[i:i + seq_len] for i in starts.tolist()])
     y = torch.stack([data[i + 1:i + seq_len + 1] for i in starts.tolist()])
     return x.to(device), y.to(device)
+
+
+def evaluate(model: BassoudaBrain, data: torch.Tensor, batch_size: int,
+             seq_len: int, device: torch.device, precision: str) -> float:
+    model.eval()
+    losses: list[float] = []
+    amp_dtype = torch.bfloat16 if precision == "bf16" else torch.float16
+    with torch.no_grad():
+        for _ in range(5):
+            x, y = get_batch(data, batch_size, seq_len, device)
+            use_amp = device.type == "cuda" and precision in {"bf16", "fp16"}
+            with torch.autocast(
+                device_type=device.type, dtype=amp_dtype, enabled=use_amp
+            ):
+                logits = model(x)
+                loss = F.cross_entropy(
+                    logits.float().reshape(-1, model.config.vocab_size),
+                    y.reshape(-1),
+                )
+            losses.append(float(loss.item()))
+    model.train()
+    return sum(losses) / len(losses)
 
 
 def main() -> None:
@@ -48,10 +71,17 @@ def main() -> None:
     parser.add_argument("--config", default="brain/config.json")
     parser.add_argument("--output", default="brain/checkpoints")
     parser.add_argument("--max-steps", type=int, default=None)
+    parser.add_argument("--resume", default=None, help="Checkpoint .pt à reprendre")
+    parser.add_argument(
+        "--precision", choices=("auto", "fp32", "fp16", "bf16"), default="auto"
+    )
     args = parser.parse_args()
 
     random.seed(42)
     torch.manual_seed(42)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(42)
+
     config_data = json.loads(Path(args.config).read_text(encoding="utf-8"))
     config = BrainConfig.from_dict(config_data)
     config.validate()
@@ -63,16 +93,28 @@ def main() -> None:
             "Utilisez une petite configuration de test ou un environnement GPU adapté."
         )
 
-    all_tokens = load_tokens(Path(args.corpus), Path(args.tokenizer))
-    split = max(1, int(len(all_tokens) * 0.98))
-    train_data, val_data = all_tokens[:split], all_tokens[split:]
-    if len(train_data) < config.max_seq_len + 2:
-        raise SystemExit(
-            f"Corpus trop court : il faut au moins {config.max_seq_len + 2} tokens "
-            "après tokenisation pour cette longueur de séquence. Ajoutez des textes."
+    precision = args.precision
+    if precision == "auto":
+        precision = (
+            "bf16" if device.type == "cuda" and torch.cuda.is_bf16_supported()
+            else "fp16" if device.type == "cuda" else "fp32"
         )
-    if len(val_data) < config.max_seq_len + 2:
-        val_data = train_data
+    if device.type == "cpu" and precision != "fp32":
+        raise SystemExit("fp16/bf16 sont activés ici uniquement sur GPU CUDA.")
+    if precision == "bf16" and device.type == "cuda" and not torch.cuda.is_bf16_supported():
+        raise SystemExit("Ce GPU ne prend pas en charge bf16 ; choisissez --precision fp16.")
+
+    all_tokens = load_tokens(Path(args.corpus), Path(args.tokenizer))
+    if len(all_tokens) < config.max_seq_len * 2 + 4:
+        raise SystemExit(
+            "Corpus trop court pour créer des ensembles d'entraînement et de validation "
+            "distincts. Ajoutez des textes autorisés et variés."
+        )
+    split = int(len(all_tokens) * 0.98)
+    train_data, val_data = all_tokens[:split], all_tokens[split:]
+    if len(train_data) < config.max_seq_len + 2 or len(val_data) < config.max_seq_len + 2:
+        raise SystemExit("Chaque partition doit contenir au moins max_seq_len + 2 tokens.")
+
     model = BassoudaBrain(config).to(device)
     optimizer = torch.optim.AdamW(
         model.parameters(),
@@ -89,11 +131,36 @@ def main() -> None:
     warmup = int(config_data.get("warmup_steps", 1000))
     save_every = int(config_data.get("save_every", 1000))
     base_lr = float(config_data.get("learning_rate", 1e-4))
+    if min(max_steps, accumulation, batch_size, save_every) <= 0:
+        raise SystemExit("max-steps, accumulation, batch-size et save-every doivent être positifs.")
+
+    start_step = 0
+    if args.resume:
+        checkpoint = torch.load(args.resume, map_location=device, weights_only=False)
+        if checkpoint.get("config") != config_data:
+            raise SystemExit("Le checkpoint et la configuration actuelle ne correspondent pas.")
+        model.load_state_dict(checkpoint["model"])
+        optimizer.load_state_dict(checkpoint["optimizer"])
+        start_step = int(checkpoint["step"])
+        if "torch_rng_state" in checkpoint:
+            torch.set_rng_state(checkpoint["torch_rng_state"].cpu())
+        if device.type == "cuda" and "cuda_rng_state" in checkpoint:
+            torch.cuda.set_rng_state_all(checkpoint["cuda_rng_state"])
+        if "python_rng_state" in checkpoint:
+            random.setstate(checkpoint["python_rng_state"])
+        print(f"Reprise du checkpoint à l'étape {start_step}")
+
     print(f"Paramètres entraînables : {model.parameter_count():,}")
-    print(f"Appareil : {device}; corpus : {len(all_tokens):,} tokens")
+    print(f"Appareil : {device}; précision : {precision}; corpus : {len(all_tokens):,} tokens")
+    print("Attention : ce script mono-GPU n'est pas suffisant pour entraîner la cible 1,3B.")
+
+    amp_dtype = torch.bfloat16 if precision == "bf16" else torch.float16
+    scaler = torch.amp.GradScaler(
+        "cuda", enabled=(device.type == "cuda" and precision == "fp16")
+    )
 
     model.train()
-    for step in range(1, max_steps + 1):
+    for step in range(start_step + 1, start_step + max_steps + 1):
         lr_scale = min(1.0, step / max(1, warmup))
         optimizer.param_groups[0]["lr"] = base_lr * lr_scale
         optimizer.zero_grad(set_to_none=True)
@@ -101,34 +168,44 @@ def main() -> None:
 
         for _ in range(accumulation):
             x, y = get_batch(train_data, batch_size, config.max_seq_len, device)
-            logits = model(x)
-            loss = F.cross_entropy(logits.reshape(-1, config.vocab_size), y.reshape(-1))
-            (loss / accumulation).backward()
+            use_amp = device.type == "cuda" and precision in {"bf16", "fp16"}
+            with torch.autocast(
+                device_type=device.type, dtype=amp_dtype, enabled=use_amp
+            ):
+                logits = model(x)
+                loss = F.cross_entropy(
+                    logits.float().reshape(-1, config.vocab_size), y.reshape(-1)
+                )
+                scaled_loss = loss / accumulation
+            scaler.scale(scaled_loss).backward()
             total_loss += loss.detach().item()
 
+        scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        optimizer.step()
+        scaler.step(optimizer)
+        scaler.update()
 
         if step % 20 == 0:
-            print(f"étape {step}/{max_steps} — perte {total_loss / accumulation:.4f}")
+            print(f"étape {step} — perte entraînement {total_loss / accumulation:.4f}")
 
-        if step % save_every == 0 or step == max_steps:
-            model.eval()
-            with torch.no_grad():
-                vx, vy = get_batch(val_data, batch_size, config.max_seq_len, device)
-                val_loss = F.cross_entropy(
-                    model(vx).reshape(-1, config.vocab_size), vy.reshape(-1)
-                ).item()
+        if step % save_every == 0 or step == start_step + max_steps:
+            val_loss = evaluate(
+                model, val_data, batch_size, config.max_seq_len, device, precision
+            )
             checkpoint = {
                 "step": step,
                 "config": config_data,
                 "model": model.state_dict(),
                 "optimizer": optimizer.state_dict(),
                 "validation_loss": val_loss,
+                "torch_rng_state": torch.get_rng_state(),
+                "python_rng_state": random.getstate(),
             }
-            torch.save(checkpoint, output_dir / f"bassouda-step-{step}.pt")
-            print(f"checkpoint sauvegardé — perte validation {val_loss:.4f}")
-            model.train()
+            if device.type == "cuda":
+                checkpoint["cuda_rng_state"] = torch.cuda.get_rng_state_all()
+            path = output_dir / f"bassouda-step-{step}.pt"
+            torch.save(checkpoint, path)
+            print(f"checkpoint sauvegardé : {path} — perte validation {val_loss:.4f}")
 
 
 if __name__ == "__main__":
