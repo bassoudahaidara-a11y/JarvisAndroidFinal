@@ -40,6 +40,17 @@ python brain/audit_dataset.py --train data/train.jsonl --validation data/validat
 
 Une sortie sans problème signifie seulement que les contrôles automatiques sont passés ; elle ne certifie ni la vérité scientifique ni la validité juridique d'une licence. Une relecture humaine reste nécessaire.
 
+## Classement pédagogique
+
+Chaque exemple doit indiquer une matière, un niveau et un thème. Les matières reconnues sont `general_french`, `mathematics`, `physics`, `chemistry`, `biology` et `bamanankan`. Le champ `level` reste libre (par exemple `11eme`, `lycee` ou `college`) afin de ne pas imposer un programme scolaire unique.
+
+Après préparation, contrôle le classement :
+
+```bash
+python brain/audit_curriculum.py --dataset data/instructions.jsonl --strict
+```
+
+Le rapport donne la répartition par matière, niveau et thème. Il signale les champs manquants, les matières non reconnues et les fichiers vides. Il ne vérifie pas la justesse scientifique : une relecture pédagogique reste nécessaire.
 ## Entraînement
 
 Environnement de développement recommandé : Linux avec Python 3.11+, PyTorch récent, SentencePiece et GPU NVIDIA. Le téléphone Android et l'ancien PC de 4 Go ne peuvent pas entraîner ce modèle de cette taille. Le script fourni est une base d'entraînement mono-GPU pour valider le pipeline. Il prend en charge fp32/fp16/bf16, les checkpoints de reprise et l'activation du gradient checkpointing pour réduire la mémoire au prix d'un calcul plus lent. Un entraînement cible à 1,3B nécessitera malgré cela une stratégie distribuée (FSDP ou équivalent), plusieurs GPU et beaucoup de mémoire.
@@ -76,7 +87,7 @@ La méthode `estimated_parameter_count()` calcule la taille de la configuration 
 Le cerveau doit ensuite apprendre le format de dialogue à partir d'exemples rédigés et vérifiés. Chaque ligne de `data/raw/questions_reponses.jsonl` doit contenir `instruction` et `response`. Ajoute aussi les métadonnées `source_id`, `license`, `verified`, `subject` et, si disponible, `source_url`. Le préparateur conserve ces champs afin que l'audit puisse les vérifier. Exemple de structure (réponse illustrative, à faire vérifier avant de marquer `verified` à `true`) :
 
 ```json
-{"instruction":"Explique la gravité.","response":"La gravité est ...","source_id":"mes-notes-physique-01","license":"user-created","verified":false,"subject":"physics"}
+{"instruction":"Explique la gravité.","response":"La gravité est ...","source_id":"mes-notes-physique-01","license":"user-created","verified":false,"subject":"physics","level":"11eme","topic":"gravitation"}
 ```
 
 Préparer puis ajuster le checkpoint maison :
