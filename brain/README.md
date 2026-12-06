@@ -32,16 +32,16 @@ Préparer un fichier texte UTF-8 contenant les données autorisées, une convers
 python -m venv .venv
 source .venv/bin/activate
 pip install -r brain/requirements.txt
-python brain/train_tokenizer.py --input data/corpus.txt --output brain/tokenizer
+python brain/prepare_corpus.py --input data/raw/francais data/raw/sciences --output data/corpus.txt\npython brain/train_tokenizer.py --input data/corpus.txt --output brain/tokenizer
 python brain/train.py --corpus data/corpus.txt --tokenizer brain/tokenizer/bassouda.model
 ```
 
-Pour exécuter les tests de l'architecture sur une petite configuration, depuis la racine du dépôt :
+Ne placez dans `data/raw/` que des textes que vous avez le droit d'utiliser : vos propres cours et notes, des textes du domaine public ou des ressources dont la licence autorise explicitement l'entraînement. Le préparateur retire les paragraphes trop courts ou trop longs, normalise le texte et élimine les doublons exacts ; il ne vérifie pas automatiquement les droits d'auteur ni la qualité scientifique. Faites relire les contenus importants.\n\nPour exécuter les tests de l'architecture et du préparateur de corpus, depuis la racine du dépôt :
 
 \`\`\`bash
 pip install torch
 cd brain
-python -m unittest -v test_model.py
+python -m unittest -v test_model.py test_prepare_corpus.py
 \`\`\`
 
 La méthode \`estimated_parameter_count()\` calcule la taille de la configuration cible sans allouer le réseau de 1,3B en mémoire. La méthode \`generate()\` permet de tester la génération sur un petit réseau ; elle recalcule le contexte à chaque token et n'est pas encore optimisée pour une utilisation mobile.
