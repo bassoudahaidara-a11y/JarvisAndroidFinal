@@ -36,7 +36,15 @@ python brain/train_tokenizer.py --input data/corpus.txt --output brain/tokenizer
 python brain/train.py --corpus data/corpus.txt --tokenizer brain/tokenizer/bassouda.model
 ```
 
-Pour vérifier rapidement le code sans charger le grand modèle, créer un petit fichier de configuration de test avec par exemple 2 couches et une dimension de 128.
+Pour exécuter les tests de l'architecture sur une petite configuration, depuis la racine du dépôt :
+
+\`\`\`bash
+pip install torch
+cd brain
+python -m unittest -v test_model.py
+\`\`\`
+
+La méthode \`estimated_parameter_count()\` calcule la taille de la configuration cible sans allouer le réseau de 1,3B en mémoire. La méthode \`generate()\` permet de tester la génération sur un petit réseau ; elle recalcule le contexte à chaque token et n'est pas encore optimisée pour une utilisation mobile.
 
 ## État honnête
 
