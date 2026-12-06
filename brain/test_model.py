@@ -1,0 +1,54 @@
+import unittest
+
+import torch
+
+from model import BassoudaBrain, BrainConfig
+
+
+class BassoudaBrainTests(unittest.TestCase):
+    def setUp(self):
+        self.config = BrainConfig(
+            vocab_size=64,
+            max_seq_len=16,
+            d_model=32,
+            n_layers=2,
+            n_heads=4,
+            d_ff=64,
+        )
+        self.model = BassoudaBrain(self.config)
+
+    def test_forward_returns_one_logit_vector_per_token(self):
+        tokens = torch.randint(0, self.config.vocab_size, (2, 7))
+        logits = self.model(tokens)
+        self.assertEqual(tuple(logits.shape), (2, 7, self.config.vocab_size))
+
+    def test_embedding_and_output_weights_are_shared(self):
+        self.assertIs(self.model.token_embedding.weight, self.model.output.weight)
+
+    def test_generation_appends_requested_number_of_tokens(self):
+        self.model.train()
+        prompt = torch.tensor([[2, 5, 9]])
+        result = self.model.generate(prompt, max_new_tokens=4, top_k=8)
+        self.assertEqual(tuple(result.shape), (1, 7))
+        self.assertTrue(self.model.training)
+
+    def test_generation_rejects_invalid_temperature(self):
+        with self.assertRaises(ValueError):
+            self.model.generate(torch.tensor([[1]]), temperature=0)
+
+    def test_rejects_sequence_longer_than_context(self):
+        tokens = torch.randint(0, self.config.vocab_size, (1, 17))
+        with self.assertRaises(ValueError):
+            self.model(tokens)
+
+    def test_rejects_incompatible_attention_dimensions(self):
+        invalid = BrainConfig(
+            vocab_size=32, max_seq_len=8, d_model=30,
+            n_layers=1, n_heads=4, d_ff=64,
+        )
+        with self.assertRaises(ValueError):
+            invalid.validate()
+
+
+if __name__ == "__main__":
+    unittest.main()
