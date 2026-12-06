@@ -119,7 +119,7 @@ def main() -> None:
     report = summarize(results)
     report["note"] = "Mesures lexicales automatiques, pas une validation de vérité scientifique ou de qualité pédagogique."
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report["overall"], ensure_ascii=False, indent=2))
 
 if __name__ == "__main__":
