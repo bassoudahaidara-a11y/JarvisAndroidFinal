@@ -55,6 +55,23 @@ def load_evaluation_data(path: Path) -> list[dict[str, Any]]:
         raise ValueError("Le jeu d’évaluation est vide.")
     return rows
 
+def assert_sources_disjoint(rows: list[dict[str, Any]], training_path: Path) -> None:
+    training_sources = set()
+    with training_path.open("r", encoding="utf-8-sig") as stream:
+        for line_number, line in enumerate(stream, 1):
+            if not line.strip():
+                continue
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"JSON invalide dans les données d’entraînement à la ligne {line_number}") from exc
+            if not isinstance(item, dict) or not isinstance(item.get("source_id"), str) or not item["source_id"].strip():
+                raise ValueError(f"source_id absent/invalide dans les données d’entraînement à la ligne {line_number}")
+            training_sources.add(item["source_id"].strip())
+    overlap = sorted({row["source_id"].strip() for row in rows} & training_sources)
+    if overlap:
+        raise ValueError("Sources communes entre entraînement et évaluation : " + ", ".join(overlap))
+
 def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
     groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in results:
@@ -73,6 +90,7 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True, type=Path)
+    parser.add_argument("--training-data", required=True, type=Path, help="JSONL des exemples utilisés pour l’entraînement supervisé")
     parser.add_argument("--checkpoint", required=True, type=Path)
     parser.add_argument("--tokenizer", required=True, type=Path)
     parser.add_argument("--config", type=Path, default=Path("brain/config.json"))
@@ -87,6 +105,7 @@ def main() -> None:
     if args.max_new_tokens < 1 or args.temperature <= 0 or args.top_k < 0:
         raise SystemExit("Paramètres de génération invalides.")
     rows = load_evaluation_data(args.dataset)
+    assert_sources_disjoint(rows, args.training_data)
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     config_data = json.loads(args.config.read_text(encoding="utf-8"))
