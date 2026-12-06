@@ -53,6 +53,23 @@ python -m unittest -v test_model.py test_prepare_corpus.py
 
 La méthode `estimated_parameter_count()` calcule la taille de la configuration cible sans allouer le réseau de 1,3B en mémoire. La méthode `generate()` permet de tester la génération ; elle recalcule le contexte à chaque token et n'est pas encore optimisée pour une utilisation mobile. `chat.py` sert à interroger un checkpoint après entraînement. Le mode de reprise restaure les poids, l'optimiseur et les états aléatoires enregistrés.
 
+## Apprentissage question-réponse (après le pré-entraînement)
+
+Le cerveau doit ensuite apprendre le format de dialogue à partir d'exemples rédigés et vérifiés. Chaque ligne de `data/raw/questions_reponses.jsonl` doit être un objet JSON avec deux champs texte : `instruction` et `response`. Exemple de structure (à remplacer par des réponses pédagogiques vérifiées) :
+
+```json
+{"instruction":"Explique la gravité.","response":"La gravité est ..."}
+```
+
+Préparer puis ajuster le checkpoint maison :
+
+```bash
+python brain/prepare_instructions.py --input data/raw/questions_reponses.jsonl --output data/instructions.jsonl
+python brain/finetune.py --dataset data/instructions.jsonl --tokenizer brain/tokenizer/bassouda.model --checkpoint brain/checkpoints/bassouda-step-1000.pt
+```
+
+L'ajustement supervisé vient après le pré-entraînement ; il ne transforme pas des poids aléatoires en assistant compétent à lui seul. Les réponses doivent être contrôlées, particulièrement en sciences. Réserver des exemples différents pour la validation et ne pas fabriquer de résultats de test.
+
 ## État honnête
 
 Cette première étape crée l'architecture et le pipeline source. Aucun modèle neuronal entraîné n'est livré à ce stade, aucun milliard de poids n'a encore été appris, et l'application Android n'utilise pas encore ce réseau. Ces étapes nécessitent le corpus, le calcul GPU, des évaluations, puis l'intégration et la validation sur le téléphone. Ne pas présenter une compilation Android comme preuve que le cerveau est entraîné.
