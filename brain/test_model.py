@@ -29,6 +29,19 @@ class BassoudaBrainTests(unittest.TestCase):
         logits = self.model(tokens)
         self.assertEqual(tuple(logits.shape), (2, 7, self.config.vocab_size))
 
+    def test_gradient_checkpointing_supports_backward(self):
+        self.model.gradient_checkpointing = True
+        self.model.train()
+        tokens = torch.randint(0, self.config.vocab_size, (2, 6))
+        loss = self.model(tokens).float().mean()
+        loss.backward()
+        self.assertIsNotNone(self.model.token_embedding.weight.grad)
+
+    def test_parameter_estimate_matches_instantiated_model(self):
+        self.assertEqual(
+            self.config.estimated_parameter_count(), self.model.parameter_count()
+        )
+
     def test_embedding_and_output_weights_are_shared(self):
         self.assertIs(self.model.token_embedding.weight, self.model.output.weight)
 
