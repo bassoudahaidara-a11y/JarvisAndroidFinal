@@ -11,6 +11,7 @@ from typing import Any
 import torch
 from torch import nn
 from torch.nn import functional as F
+from torch.utils.checkpoint import checkpoint
 
 
 @dataclass
@@ -112,6 +113,7 @@ class BassoudaBrain(nn.Module):
         super().__init__()
         config.validate()
         self.config = config
+        self.gradient_checkpointing = False
         self.token_embedding = nn.Embedding(config.vocab_size, config.d_model)
         self.position_embedding = nn.Embedding(config.max_seq_len, config.d_model)
         self.blocks = nn.ModuleList(
@@ -137,7 +139,10 @@ class BassoudaBrain(nn.Module):
         positions = torch.arange(length, device=token_ids.device)
         x = self.token_embedding(token_ids) + self.position_embedding(positions)[None, :, :]
         for block in self.blocks:
-            x = block(x)
+            if self.gradient_checkpointing and self.training:
+                x = checkpoint(block, x, use_reentrant=False)
+            else:
+                x = block(x)
         return self.output(self.final_norm(x))
 
     @torch.no_grad()
