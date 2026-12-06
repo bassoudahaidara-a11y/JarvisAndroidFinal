@@ -152,6 +152,7 @@ def main() -> None:
         if "python_rng_state" in checkpoint:
             random.setstate(checkpoint["python_rng_state"])
         print(f"Reprise du checkpoint à l'étape {start_step}")
+        del checkpoint, resume_checkpoint
 
     print(f"Paramètres entraînables : {model.parameter_count():,}")
     print(f"Appareil : {device}; précision : {precision}; corpus : {len(all_tokens):,} tokens")
