@@ -29,6 +29,14 @@ class BrainConfig:
         allowed = cls.__dataclass_fields__.keys()
         return cls(**{key: value for key, value in values.items() if key in allowed})
 
+    def estimated_parameter_count(self) -> int:
+        """Compte les paramètres sans instancier ni allouer le réseau."""
+        d = self.d_model
+        block_parameters = 4 * d * d + 3 * d * self.d_ff + 2 * d
+        embeddings = self.vocab_size * d + self.max_seq_len * d
+        output = 0 if self.tie_embeddings else self.vocab_size * d
+        return embeddings + self.n_layers * block_parameters + d + output
+
     def validate(self) -> None:
         if self.d_model % self.n_heads:
             raise ValueError("d_model doit être divisible par n_heads")
