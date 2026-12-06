@@ -14,8 +14,8 @@ SUPPORTED = {".txt", ".md"}
 
 def normalize_paragraph(value: str) -> str:
     value = unicodedata.normalize("NFC", value)
-    value = "".join(ch for ch in value if ch in "\\n\\t" or unicodedata.category(ch)[0] != "C")
-    return re.sub(r"\\s+", " ", value).strip()
+    value = "".join(ch for ch in value if ch in "\n\t" or unicodedata.category(ch)[0] != "C")
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def prepare_corpus(inputs: list[Path], output: Path, min_chars: int = 40,
@@ -37,7 +37,7 @@ def prepare_corpus(inputs: list[Path], output: Path, min_chars: int = 40,
 
     for file_path in files:
         text = file_path.read_text(encoding="utf-8-sig")
-        for raw in re.split(r"\\n\\s*\\n", text):
+        for raw in re.split(r"\n\s*\n", text):
             paragraph = normalize_paragraph(raw)
             if len(paragraph) < min_chars:
                 short += 1
@@ -53,7 +53,7 @@ def prepare_corpus(inputs: list[Path], output: Path, min_chars: int = 40,
             kept.append(paragraph)
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text("\\n".join(kept) + ("\\n" if kept else ""), encoding="utf-8")
+    output.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
     stats = {
         "files": len(files),
         "paragraphs_kept": len(kept),
