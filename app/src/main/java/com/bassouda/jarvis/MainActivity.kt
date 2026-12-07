@@ -51,7 +51,8 @@ class MainActivity : Activity() {
     private lateinit var orb: OrbView
     private lateinit var input: EditText
     private lateinit var mode: TextView
-    private var screen = 0                       // 0 clé, 1 principal, 2 réglages
+    private var screen = 0                       // 0 clé, 1 principal, 2 réglages, 3 apprentissage
+    private val learningExportRequest = 42
 
     private val permLatches = HashMap<Int, CountDownLatch>()
     private var permCounter = 100
@@ -348,7 +349,10 @@ class MainActivity : Activity() {
             launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
         })
         box.addView(toggleRow("Écoute en arrière-plan", "Activée par défaut : dites « Jarvis » ou « Bassouda » même lorsque l'écran est éteint et le téléphone verrouillé. Le voyant vert Android reste visible pendant l'accès au micro. Désactivez cette option pour arrêter la veille vocale.", "bg_enabled", true))
-        box.addView(toggleRow("Collecte pour entraîner mon IA", "Quand cette option est activée, les échanges texte avec Groq sont enregistrés dans le stockage privé de Jarvis. Ils restent non vérifiés et ne sont pas utilisés automatiquement pour entraîner le modèle. Désactivez pour arrêter la collecte.", "learning_capture_enabled", false))
+        box.addView(toggleRow("Collecte pour entraîner mon IA", "Enregistre localement les questions et les réponses finales de Groq. Jarvis les classe automatiquement, puis attend ta validation avant de les préparer pour l'entraînement.", "learning_capture_enabled", false))
+        val learningActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(5), 0, dp(8)) }
+        learningActions.addView(chip("MON APPRENTISSAGE") { showLearningDashboard() })
+        box.addView(learningActions)
         box.addView(toggleRow("Maintenir le processeur actif", "Option avancée ; l'écoute est suspendue lorsque l'écran s'éteint.", "wakelock", false))
         box.addView(TextView(this).apply {
             text = "Les sons et notifications normaux du téléphone restent inchangés."
@@ -409,6 +413,133 @@ class MainActivity : Activity() {
         })
         r.addView(ScrollView(this).apply { addView(box) }, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(r)
+    }
+
+    // ---------- Tableau de bord d'apprentissage ----------
+    private fun addLearningProgress(parent: LinearLayout, title: String, value: Int, total: Int, detail: String) {
+        val percent = if (total <= 0) 0 else ((value * 100f) / total).toInt().coerceIn(0, 100)
+        parent.addView(TextView(this).apply {
+            text = "$title : $percent %  ($value / $total)"
+            setTextColor(Color.rgb(185, 235, 238)); textSize = 12f
+            typeface = Typeface.MONOSPACE; setPadding(0, dp(10), 0, dp(4))
+        })
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = percent
+            progressTintList = android.content.res.ColorStateList.valueOf(CYAN)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(70, 130, 180, 190))
+        }
+        parent.addView(bar, LinearLayout.LayoutParams(-1, dp(10)).apply { bottomMargin = dp(4) })
+        parent.addView(TextView(this).apply {
+            text = detail; setTextColor(Color.argb(175, 170, 205, 210)); textSize = 11f
+            setPadding(0, 0, 0, dp(3))
+        })
+    }
+
+    private fun showLearningDashboard() {
+        screen = 3
+        prefs.edit().putBoolean("ui_voice_enabled", false).apply()
+        val store = ConversationLearningStore(this)
+        val stats = store.stats()
+        val r = root()
+        r.addView(HudHeaderView(this), LinearLayout.LayoutParams(-1, dp(96)))
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(22))
+        }
+        content.addView(TextView(this).apply {
+            text = "MON APPRENTISSAGE"
+            setTextColor(CYAN); textSize = 16f; typeface = Typeface.MONOSPACE
+            setPadding(dp(4), 0, 0, dp(8))
+        })
+        content.addView(TextView(this).apply {
+            text = "Les réponses finales reçues de Groq sont conservées dans le stockage privé du téléphone et analysées localement. L'analyse classe les sujets et repère certains éléments à vérifier ; elle ne prouve pas que la réponse est correcte."
+            setTextColor(Color.argb(205, 180, 215, 220)); textSize = 12f
+            setPadding(dp(4), 0, dp(4), dp(12))
+        })
+        val summary = cardBox("DONNÉES COLLECTÉES")
+        summary.addView(TextView(this).apply {
+            text = "Échanges enregistrés : ${stats.total}\nAnalysés automatiquement : ${stats.analyzed}\nÀ vérifier : ${stats.pending}\nValidés : ${stats.approved}\nRejetés : ${stats.rejected}\nDoublons repérés : ${stats.duplicates}"
+            setTextColor(Color.WHITE); textSize = 13f; setLineSpacing(dp(4).toFloat(), 1f)
+        })
+        content.addView(summary, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        val progress = cardBox("PROGRESSION")
+        addLearningProgress(progress, "ANALYSE AUTOMATIQUE", stats.analyzed, stats.total,
+            "Classement local des questions et réponses enregistrées.")
+        addLearningProgress(progress, "VÉRIFICATION HUMAINE", stats.reviewed, stats.total,
+            "Échanges examinés et acceptés ou rejetés.")
+        addLearningProgress(progress, "DONNÉES VALIDÉES", stats.approved, stats.total,
+            "Exemples acceptés pour une future préparation du corpus.")
+        addLearningProgress(progress, "UTILISATION DANS UN ENTRAÎNEMENT CONFIRMÉ", stats.trained, stats.approved,
+            "Pourcentage basé uniquement sur les exemples dont l'entraînement est effectivement confirmé.")
+        content.addView(progress, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        val status = cardBox("ÉTAT DU CERVEAU ORIGINAL")
+        status.addView(TextView(this).apply {
+            text = if (stats.trained > 0) "Des exemples sont marqués comme utilisés dans un entraînement. Cela ne remplace pas le contrôle du checkpoint." else "PAS ENCORE ENTRAÎNÉ AVEC CES CONVERSATIONS"
+            setTextColor(if (stats.trained > 0) CYAN else Color.rgb(255, 190, 105))
+            textSize = 13f; typeface = Typeface.MONOSPACE
+        })
+        status.addView(TextView(this).apply {
+            text = "Important : l'application enregistre et analyse les échanges, mais elle ne lance pas encore l'entraînement du modèle de 1,3 milliard de paramètres sur le téléphone. Il faudra préparer les données validées puis entraîner le modèle sur une machine équipée d'un GPU adapté."
+            setTextColor(Color.argb(190, 180, 205, 210)); textSize = 11f
+            setPadding(0, dp(7), 0, 0)
+        })
+        content.addView(status, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(8))
+        }
+        actions.addView(chip("VÉRIFIER UN ÉCHANGE") {
+            val item = store.nextPending()
+            if (item == null) {
+                Toast.makeText(this, "Aucun échange en attente de vérification.", Toast.LENGTH_SHORT).show()
+            } else {
+                val sourceId = item.optString("source_id")
+                val message = "QUESTION\n${item.optString("instruction")}\n\nRÉPONSE FINALE DE GROQ\n${item.optString("response")}\n\nSujet détecté : ${item.optString("subject")}\n\nVérifie la réponse avant de la valider."
+                AlertDialog.Builder(this)
+                    .setTitle("Vérification d'un échange")
+                    .setMessage(message)
+                    .setPositiveButton("VALIDER") { _, _ ->
+                        store.review(sourceId, true)
+                        showLearningDashboard()
+                    }
+                    .setNegativeButton("REJETER") { _, _ ->
+                        store.review(sourceId, false)
+                        showLearningDashboard()
+                    }
+                    .setNeutralButton("PLUS TARD", null)
+                    .show()
+            }
+        })
+        actions.addView(chip("EXPORTER") {
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/x-ndjson"
+                putExtra(Intent.EXTRA_TITLE, "jarvis-learning.jsonl")
+            }
+            try { startActivityForResult(intent, learningExportRequest) }
+            catch (_: Exception) { Toast.makeText(this, "Export de fichier indisponible.", Toast.LENGTH_LONG).show() }
+        })
+        content.addView(actions)
+        content.addView(chip("RETOUR AUX RÉGLAGES") { showSettings() })
+        r.addView(ScrollView(this).apply { addView(content) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(r)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == learningExportRequest && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri == null) return
+            try {
+                val bytes = ConversationLearningStore(this).exportJsonl().toByteArray(Charsets.UTF_8)
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                Toast.makeText(this, "Données d'apprentissage exportées.", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Échec de l'export des données.", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     // ---------- Écran principal ----------
