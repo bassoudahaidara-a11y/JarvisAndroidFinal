@@ -1,11 +1,13 @@
 package com.bassouda.jarvis
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
-/** Donne à J.A.R.V.I.S. la main sur l'écran : lire, toucher, écrire, défiler, retour/accueil. */
+/** Actions d'accessibilité : lecture, clic, saisie, gestes et boutons système. */
 class JarvisAccessibilityService : AccessibilityService() {
     companion object { @Volatile var instance: JarvisAccessibilityService? = null }
 
@@ -18,15 +20,17 @@ class JarvisAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return "Écran illisible."
         val sb = StringBuilder()
         fun walk(n: AccessibilityNodeInfo?, d: Int) {
-            if (n == null || sb.length > 6000) return
+            if (n == null || d > 30 || sb.length > 9000) return
             val txt = n.text?.toString() ?: n.contentDescription?.toString()
             if (!txt.isNullOrBlank()) {
-                sb.append(if (n.isClickable) "[cliquable] " else "").append(txt.take(120)).append('\n')
+                sb.append(if (n.isClickable) "[cliquable] " else "")
+                    .append(if (n.isEditable) "[champ] " else "")
+                    .append(txt.take(160)).append('\n')
             }
             for (i in 0 until n.childCount) walk(n.getChild(i), d + 1)
         }
         walk(root, 0)
-        return sb.toString().ifBlank { "Aucun texte visible." }
+        return sb.toString().ifBlank { "Aucun texte accessible sur cet écran." }
     }
 
     fun clickText(text: String): Boolean {
@@ -57,10 +61,55 @@ class JarvisAccessibilityService : AccessibilityService() {
             for (i in 0 until n.childCount) find(n.getChild(i))?.let { return it }
             return null
         }
-        val s = find(root) ?: return false
-        return s.performAction(
+        val node = find(root) ?: return swipe(if (forward) "up" else "down")
+        return node.performAction(
             if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         )
+    }
+
+    fun tap(x: Float, y: Float): Boolean {
+        val w = resources.displayMetrics.widthPixels.toFloat()
+        val h = resources.displayMetrics.heightPixels.toFloat()
+        if (x !in 0f..w || y !in 0f..h) return false
+        val path = Path().apply { moveTo(x, y) }
+        return dispatchGesture(GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 90)).build(), null, null)
+    }
+
+    fun longPress(x: Float, y: Float): Boolean {
+        val w = resources.displayMetrics.widthPixels.toFloat()
+        val h = resources.displayMetrics.heightPixels.toFloat()
+        if (x !in 0f..w || y !in 0f..h) return false
+        val path = Path().apply { moveTo(x, y) }
+        return dispatchGesture(GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 900)).build(), null, null)
+    }
+
+    fun swipe(direction: String, distancePercent: Float = 0.62f): Boolean {
+        val w = resources.displayMetrics.widthPixels.toFloat()
+        val h = resources.displayMetrics.heightPixels.toFloat()
+        val distance = distancePercent.coerceIn(0.2f, 0.85f)
+        val cx = w / 2f
+        val cy = h / 2f
+        val path = Path()
+        when (direction.lowercase()) {
+            "up", "haut" -> { path.moveTo(cx, cy + h * distance / 2); path.lineTo(cx, cy - h * distance / 2) }
+            "down", "bas" -> { path.moveTo(cx, cy - h * distance / 2); path.lineTo(cx, cy + h * distance / 2) }
+            "left", "gauche" -> { path.moveTo(cx + w * distance / 2, cy); path.lineTo(cx - w * distance / 2, cy) }
+            "right", "droite" -> { path.moveTo(cx - w * distance / 2, cy); path.lineTo(cx + w * distance / 2, cy) }
+            else -> return false
+        }
+        return dispatchGesture(GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 350)).build(), null, null)
+    }
+
+    fun drag(startX: Float, startY: Float, endX: Float, endY: Float): Boolean {
+        val w = resources.displayMetrics.widthPixels.toFloat()
+        val h = resources.displayMetrics.heightPixels.toFloat()
+        if (startX !in 0f..w || endX !in 0f..w || startY !in 0f..h || endY !in 0f..h) return false
+        val path = Path().apply { moveTo(startX, startY); lineTo(endX, endY) }
+        return dispatchGesture(GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 500)).build(), null, null)
     }
 
     fun global(action: String): Boolean {
