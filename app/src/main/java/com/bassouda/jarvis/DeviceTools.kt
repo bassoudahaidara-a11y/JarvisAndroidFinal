@@ -564,7 +564,7 @@ class DeviceTools(private val a: Context) {
         private fun t(name: String, desc: String, props: Map<String, String> = emptyMap(), req: List<String> = props.keys.toList()): JSONObject {
             val p = JSONObject()
             props.forEach { (k, v) ->
-                val type = when { v.startsWith("int:") -> "integer"; v.startsWith("bool:") -> "boolean"; else -> "string" }
+                val type = when { v.startsWith("int:") -> "integer"; v.startsWith("bool:") -> "boolean"; v.startsWith("number:") -> "number"; else -> "string" }
                 p.put(k, JSONObject().put("type", type).put("description", v.substringAfter(":", v)))
             }
             return JSONObject().put("name", name).put("description", desc).put("input_schema",
@@ -637,10 +637,10 @@ class DeviceTools(private val a: Context) {
             put(t("click_text", "Touche l'élément portant ce texte.", mapOf("text" to "Texte")))
             put(t("type_text", "Écrit dans le champ actif.", mapOf("text" to "Texte")))
             put(t("scroll", "Fait défiler la zone active vers le haut ou le bas.", mapOf("direction" to "up ou down"), emptyList()))
-            put(t("swipe", "Effectue un geste de glissement depuis le centre de l'écran vers haut, bas, gauche ou droite.", mapOf("direction" to "up, down, left ou right", "distance" to "nombre entre 0.2 et 0.85"), listOf("direction")))
-            put(t("tap_at", "Touche une position précise de l'écran en pixels.", mapOf("x" to "coordonnée horizontale en pixels", "y" to "coordonnée verticale en pixels"), listOf("x", "y")))
+            put(t("swipe", "Effectue un geste de glissement depuis le centre de l'écran vers haut, bas, gauche ou droite.", mapOf("direction" to "up, down, left ou right", "distance" to "number:nombre entre 0.2 et 0.85"), listOf("direction")))
+            put(t("tap_at", "Touche une position précise de l'écran en pixels.", mapOf("x" to "number:coordonnée horizontale en pixels", "y" to "number:coordonnée verticale en pixels"), listOf("x", "y")))
             put(t("long_press", "Effectue un appui long à une position précise de l'écran.", mapOf("x" to "coordonnée horizontale en pixels", "y" to "coordonnée verticale en pixels"), listOf("x", "y")))
-            put(t("drag", "Fait glisser un élément d'une position vers une autre en pixels.", mapOf("start_x" to "x départ", "start_y" to "y départ", "end_x" to "x arrivée", "end_y" to "y arrivée"), listOf("start_x", "start_y", "end_x", "end_y")))
+            put(t("drag", "Fait glisser un élément d'une position vers une autre en pixels.", mapOf("start_x" to "number:x départ", "start_y" to "number:y départ", "end_x" to "number:x arrivée", "end_y" to "number:y arrivée"), listOf("start_x", "start_y", "end_x", "end_y")))
             put(t("press", "Bouton système.", mapOf("button" to "back, home, recents, notifications, quick_settings, lock, screenshot, power")))
             put(t("wait", "Attend un instant.", mapOf("ms" to "int:Millisecondes"), emptyList()))
         }
