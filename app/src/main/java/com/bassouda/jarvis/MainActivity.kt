@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private lateinit var mode: TextView
     private var screen = 0                       // 0 clé, 1 principal, 2 réglages, 3 apprentissage
     private val learningExportRequest = 42
+    private val learningConceptExportRequest = 43
 
     private val permLatches = HashMap<Int, CountDownLatch>()
     private var permCounter = 100
@@ -349,7 +350,7 @@ class MainActivity : Activity() {
             launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
         })
         box.addView(toggleRow("Écoute en arrière-plan", "Activée par défaut : dites « Jarvis » ou « Bassouda » même lorsque l'écran est éteint et le téléphone verrouillé. Le voyant vert Android reste visible pendant l'accès au micro. Désactivez cette option pour arrêter la veille vocale.", "bg_enabled", true))
-        box.addView(toggleRow("Collecte pour entraîner mon IA", "Enregistre localement les questions et les réponses finales de Groq. Jarvis les classe automatiquement, puis attend ta validation avant de les préparer pour l'entraînement.", "learning_capture_enabled", false))
+        box.addView(toggleRow("Collecte pour entraîner mon IA", "Enregistre localement les échanges Groq ET hors ligne. Jarvis repère les notions explicites, mais aucune donnée ne devient connaissance validée ou entraînement sans relecture.", "learning_capture_enabled", false))
         val learningActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(5), 0, dp(8)) }
         learningActions.addView(chip("MON APPRENTISSAGE") { showLearningDashboard() })
         box.addView(learningActions)
@@ -440,6 +441,19 @@ class MainActivity : Activity() {
         prefs.edit().putBoolean("ui_voice_enabled", false).apply()
         val store = ConversationLearningStore(this)
         val stats = store.stats()
+        val bySubject = store.validatedConceptsBySubject()
+        val domains = listOf(
+            "langues" to "LANGUES / VOCABULAIRE",
+            "mathématiques" to "MATHÉMATIQUES",
+            "physique" to "PHYSIQUE",
+            "chimie" to "CHIMIE",
+            "biologie" to "BIOLOGIE",
+            "informatique" to "INFORMATIQUE",
+            "général" to "CONNAISSANCES GÉNÉRALES"
+        )
+        val targetPerDomain = 50
+        val targetTotal = targetPerDomain * domains.size
+        val covered = domains.sumOf { minOf(bySubject[it.first] ?: 0, targetPerDomain) }
         val r = root()
         r.addView(HudHeaderView(this), LinearLayout.LayoutParams(-1, dp(96)))
         val content = LinearLayout(this).apply {
@@ -447,56 +461,54 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(12), dp(16), dp(22))
         }
         content.addView(TextView(this).apply {
-            text = "MON APPRENTISSAGE"
-            setTextColor(CYAN); textSize = 16f; typeface = Typeface.MONOSPACE
+            text = "CARTE GLOBALE DES CONNAISSANCES"
+            setTextColor(CYAN); textSize = 15f; typeface = Typeface.MONOSPACE
             setPadding(dp(4), 0, 0, dp(8))
         })
         content.addView(TextView(this).apply {
-            text = "Les réponses finales reçues de Groq sont conservées dans le stockage privé du téléphone et analysées localement. L'analyse classe les sujets et repère certains éléments à vérifier ; elle ne prouve pas que la réponse est correcte."
+            text = "Le pourcentage représente la couverture des notions explicites, relues et validées dans un programme de départ. Il ne mesure pas toutes les connaissances humaines ni la compétence réelle du modèle."
             setTextColor(Color.argb(205, 180, 215, 220)); textSize = 12f
             setPadding(dp(4), 0, dp(4), dp(12))
         })
-        val summary = cardBox("DONNÉES COLLECTÉES")
+        val summary = cardBox("ÉCHANGES CONSERVÉS")
         summary.addView(TextView(this).apply {
-            text = "Échanges enregistrés : ${stats.total}\nAnalysés automatiquement : ${stats.analyzed}\nÀ vérifier : ${stats.pending}\nValidés : ${stats.approved}\nRejetés : ${stats.rejected}\nDoublons repérés : ${stats.duplicates}"
-            setTextColor(Color.WHITE); textSize = 13f; setLineSpacing(dp(4).toFloat(), 1f)
+            text = "Total enregistré : ${stats.total}\nDepuis Groq : ${stats.groq}\nDepuis le mode hors ligne : ${stats.offline}\nAnalysés : ${stats.analyzed}\nÀ vérifier : ${stats.pending}\nValidés : ${stats.approved}\nRejetés : ${stats.rejected}\nNotions repérées : ${stats.conceptCandidates}\nNotions validées : ${stats.validatedConcepts}\nDoublons repérés : ${stats.duplicates}"
+            setTextColor(Color.WHITE); textSize = 12f; setLineSpacing(dp(3).toFloat(), 1f)
         })
         content.addView(summary, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
-        val progress = cardBox("PROGRESSION")
-        addLearningProgress(progress, "ANALYSE AUTOMATIQUE", stats.analyzed, stats.total,
-            "Classement local des questions et réponses enregistrées.")
-        addLearningProgress(progress, "VÉRIFICATION HUMAINE", stats.reviewed, stats.total,
-            "Échanges examinés et acceptés ou rejetés.")
-        addLearningProgress(progress, "DONNÉES VALIDÉES", stats.approved, stats.total,
-            "Exemples acceptés pour une future préparation du corpus.")
-        addLearningProgress(progress, "UTILISATION DANS UN ENTRAÎNEMENT CONFIRMÉ", stats.trained, stats.approved,
-            "Pourcentage basé uniquement sur les exemples dont l'entraînement est effectivement confirmé.")
+        val progress = cardBox("COUVERTURE DU PROGRAMME INITIAL")
+        addLearningProgress(progress, "COUVERTURE GLOBALE", covered, targetTotal,
+            "Objectif de départ : $targetPerDomain notions validées dans chacun des ${domains.size} domaines ($targetTotal au total).")
+        for ((key, label) in domains) {
+            addLearningProgress(progress, label, minOf(bySubject[key] ?: 0, targetPerDomain), targetPerDomain,
+                "${bySubject[key] ?: 0} notion(s) distincte(s) validée(s) dans ce domaine.")
+        }
         content.addView(progress, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
         val status = cardBox("ÉTAT DU CERVEAU ORIGINAL")
         status.addView(TextView(this).apply {
-            text = if (stats.trained > 0) "Des exemples sont marqués comme utilisés dans un entraînement. Cela ne remplace pas le contrôle du checkpoint." else "PAS ENCORE ENTRAÎNÉ AVEC CES CONVERSATIONS"
+            text = if (stats.trained > 0) "Des exemples sont marqués comme utilisés dans un entraînement. Vérifie le checkpoint correspondant." else "PAS ENCORE ENTRAÎNÉ AVEC CES CONVERSATIONS"
             setTextColor(if (stats.trained > 0) CYAN else Color.rgb(255, 190, 105))
             textSize = 13f; typeface = Typeface.MONOSPACE
         })
         status.addView(TextView(this).apply {
-            text = "Important : l'application enregistre et analyse les échanges, mais elle ne lance pas encore l'entraînement du modèle de 1,3 milliard de paramètres sur le téléphone. Il faudra préparer les données validées puis entraîner le modèle sur une machine équipée d'un GPU adapté."
+            text = "La collecte et l'extraction de notions ne modifient pas les poids du réseau. Les notions validées peuvent être exportées pour préparer un corpus. Le modèle de 1,3 milliard de paramètres doit ensuite être entraîné sur une machine avec un GPU adapté, puis évalué avant son utilisation."
             setTextColor(Color.argb(190, 180, 205, 210)); textSize = 11f
             setPadding(0, dp(7), 0, 0)
         })
         content.addView(status, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(8))
+        val reviewRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(4))
         }
-        actions.addView(chip("VÉRIFIER UN ÉCHANGE") {
+        reviewRow.addView(chip("VÉRIFIER UN ÉCHANGE") {
             val item = store.nextPending()
             if (item == null) {
                 Toast.makeText(this, "Aucun échange en attente de vérification.", Toast.LENGTH_SHORT).show()
             } else {
                 val sourceId = item.optString("source_id")
-                val message = "QUESTION\n${item.optString("instruction")}\n\nRÉPONSE FINALE DE GROQ\n${item.optString("response")}\n\nSujet détecté : ${item.optString("subject")}\n\nVérifie la réponse avant de la valider."
+                val message = "MODE : ${item.optString("mode")}\nQUESTION\n${item.optString("instruction")}\n\nRÉPONSE\n${item.optString("response")}\n\nNotions candidates : ${item.optJSONArray("concepts")?.toString() ?: "aucune"}\n\nValide seulement si le contenu est correct."
                 AlertDialog.Builder(this)
                     .setTitle("Vérification d'un échange")
                     .setMessage(message)
@@ -512,16 +524,25 @@ class MainActivity : Activity() {
                     .show()
             }
         })
-        actions.addView(chip("EXPORTER") {
+        reviewRow.addView(chip("EXPORTER LES ÉCHANGES") {
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "application/x-ndjson"
-                putExtra(Intent.EXTRA_TITLE, "jarvis-learning.jsonl")
+                putExtra(Intent.EXTRA_TITLE, "jarvis-conversations.jsonl")
             }
             try { startActivityForResult(intent, learningExportRequest) }
             catch (_: Exception) { Toast.makeText(this, "Export de fichier indisponible.", Toast.LENGTH_LONG).show() }
         })
-        content.addView(actions)
+        content.addView(reviewRow)
+        content.addView(chip("EXPORTER LES NOTIONS VALIDÉES") {
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/x-ndjson"
+                putExtra(Intent.EXTRA_TITLE, "jarvis-notions-validees.jsonl")
+            }
+            try { startActivityForResult(intent, learningConceptExportRequest) }
+            catch (_: Exception) { Toast.makeText(this, "Export de fichier indisponible.", Toast.LENGTH_LONG).show() }
+        })
         content.addView(chip("RETOUR AUX RÉGLAGES") { showSettings() })
         r.addView(ScrollView(this).apply { addView(content) }, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(r)
@@ -529,13 +550,14 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == learningExportRequest && resultCode == RESULT_OK) {
-            val uri = data?.data
-            if (uri == null) return
+        if ((requestCode == learningExportRequest || requestCode == learningConceptExportRequest) && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
             try {
-                val bytes = ConversationLearningStore(this).exportJsonl().toByteArray(Charsets.UTF_8)
-                contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                Toast.makeText(this, "Données d'apprentissage exportées.", Toast.LENGTH_LONG).show()
+                val store = ConversationLearningStore(this)
+                val exported = if (requestCode == learningConceptExportRequest) store.exportValidatedConceptsJsonl() else store.exportJsonl()
+                contentResolver.openOutputStream(uri)?.use { it.write(exported.toByteArray(Charsets.UTF_8)) }
+                val label = if (requestCode == learningConceptExportRequest) "Notions validées exportées." else "Conversations exportées."
+                Toast.makeText(this, label, Toast.LENGTH_LONG).show()
             } catch (e: Exception) {
                 Toast.makeText(this, "Échec de l'export des données.", Toast.LENGTH_LONG).show()
             }
