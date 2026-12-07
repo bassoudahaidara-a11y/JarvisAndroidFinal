@@ -792,6 +792,7 @@ class JarvisService : Service() {
         val bye = LocalBrain.isGoodbye(cmd)
         val storyAnswer = OfflineStoryLibrary.respond(cmd)
         val t = tools
+        var groqTrainingPair: Pair<String, String>? = null
         val answer: String = when {
             bye -> "À bientôt."
             storyAnswer != null -> storyAnswer
@@ -806,7 +807,10 @@ class JarvisService : Service() {
                         val onlineAnswer = c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
                         if (onlineAnswer.startsWith("Erreur réseau") || onlineAnswer.startsWith("Erreur Groq")) {
                             LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
-                        } else onlineAnswer
+                        } else {
+                            groqTrainingPair = cmd to onlineAnswer
+                            onlineAnswer
+                        }
                     }
                 } else {
                     // Hors ligne : réutiliser le dernier sujet connu pour comprendre les relances.
@@ -820,6 +824,13 @@ class JarvisService : Service() {
                     }
                     offlineAnswer
                 }
+            }
+        }
+        // Collecte locale facultative ; les exemples restent non vérifiés jusqu'à une relecture humaine.
+        groqTrainingPair?.let { (question, response) ->
+            if (prefs.getBoolean("learning_capture_enabled", false)) {
+                try { ConversationLearningStore(this).record(question, response) }
+                catch (_: Exception) { Bus.post(Ev.Msg("Impossible d’enregistrer cet échange pour l’apprentissage.", false, true)) }
             }
         }
         Bus.thinking = false; Bus.state()
