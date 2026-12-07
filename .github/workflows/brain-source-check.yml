@@ -19,6 +19,7 @@ on:
       - "settings.gradle.kts"
       - "gradle/**"
       - ".github/workflows/brain-source-check.yml"
+  workflow_dispatch:
 
 jobs:
   python-source:
