@@ -418,6 +418,10 @@ object LocalBrain {
         Regex("""appui long x (\d+) y (\d+)""").find(s)?.let {
             return run("long_press", "x" to it.groupValues[1].toDouble(), "y" to it.groupValues[2].toDouble())
         }
+        Regex("""glisse de x (\d+) y (\d+) vers x (\d+) y (\d+)""").find(s)?.let {
+            return run("drag", "start_x" to it.groupValues[1].toDouble(), "start_y" to it.groupValues[2].toDouble(),
+                "end_x" to it.groupValues[3].toDouble(), "end_y" to it.groupValues[4].toDouble())
+        }
         after("glisse vers le haut", "glisse en haut", "balaye vers le haut")?.let { return run("swipe", "direction" to "up") }
         after("glisse vers le bas", "glisse en bas", "balaye vers le bas")?.let { return run("swipe", "direction" to "down") }
         after("glisse vers la gauche", "balaye a gauche")?.let { return run("swipe", "direction" to "left") }
