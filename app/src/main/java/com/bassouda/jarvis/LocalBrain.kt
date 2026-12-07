@@ -397,15 +397,31 @@ object LocalBrain {
 
         // --- Boutons système et écran (phrases très courtes) ---
         if (short && has("capture d'ecran", "capture ecran", "screenshot")) return done(run("press", "button" to "screenshot"), "Capture d'écran faite.")
-        if (words <= 3) {
+        if (words <= 5) {
             if (has("retour", "en arriere")) return run("press", "button" to "back")
             if (has("accueil")) return run("press", "button" to "home")
-            if (has("recents", "multitache")) return run("press", "button" to "recents")
-            if (has("notifications")) return run("press", "button" to "notifications")
+            if (has("recents", "multitache", "barre des taches", "applications recentes")) return run("press", "button" to "recents")
+            if (has("notifications", "barre de notification")) return run("press", "button" to "notifications")
             if (has("verrouille")) return run("press", "button" to "lock")
-            if (has("descends", "defile")) return run("scroll", "direction" to "down")
-            if (has("remonte")) return run("scroll", "direction" to "up")
+            if (has("parametres rapides")) return run("press", "button" to "quick_settings")
+            if (has("defile vers le bas", "descends la page")) return run("scroll", "direction" to "down")
+            if (has("defile vers le haut", "remonte la page")) return run("scroll", "direction" to "up")
+            if (has("glisse vers le haut", "glisse en haut", "balaye vers le haut", "fais glisser vers le haut")) return run("swipe", "direction" to "up")
+            if (has("glisse vers le bas", "glisse en bas", "balaye vers le bas", "fais glisser vers le bas")) return run("swipe", "direction" to "down")
+            if (has("glisse vers la gauche", "glisse a gauche", "balaye a gauche")) return run("swipe", "direction" to "left")
+            if (has("glisse vers la droite", "glisse a droite", "balaye a droite")) return run("swipe", "direction" to "right")
         }
+        if (short && has("lis l'ecran", "lire l'ecran", "a l'ecran")) return run("read_screen")
+        Regex("""(?:touche|clique) (?:a |aux coordonnees )?x (\\d+) y (\\d+)""").find(s)?.let {
+            return run("tap_at", "x" to it.groupValues[1].toDouble(), "y" to it.groupValues[2].toDouble())
+        }
+        Regex("""appui long x (\\d+) y (\\d+)""").find(s)?.let {
+            return run("long_press", "x" to it.groupValues[1].toDouble(), "y" to it.groupValues[2].toDouble())
+        }
+        after("glisse vers le haut", "glisse en haut", "balaye vers le haut")?.let { return run("swipe", "direction" to "up") }
+        after("glisse vers le bas", "glisse en bas", "balaye vers le bas")?.let { return run("swipe", "direction" to "down") }
+        after("glisse vers la gauche", "balaye a gauche")?.let { return run("swipe", "direction" to "left") }
+        after("glisse vers la droite", "balaye a droite")?.let { return run("swipe", "direction" to "right") }
         if (short && has("lis l'ecran", "lire l'ecran", "a l'ecran")) return run("read_screen")
         after("clique sur", "appuie sur", "touche")?.let { return run("click_text", "text" to clean(it)) }
         after("ecris", "tape")?.let { return run("type_text", "text" to it) }
