@@ -196,7 +196,7 @@ class ConversationLearningStore(context: Context) {
         val prompt = Regex("""(?iu)(?:que signifie|que veut dire|définition de|definition de|définis|definis|c'est quoi|c est quoi|explique(?:-moi| moi)?(?: le sens de| la notion de| le concept de)?|donne la définition de|donne la definition de)\s+(?:le |la |l'|un |une )?(.+?)[?!.]*$""")
             .find(question.trim())?.groupValues?.getOrNull(1)?.trim()?.trimEnd('?', '.', '!')
         if (!prompt.isNullOrBlank() && response.trim().length >= 25) {
-            val term = prompt.substringBefore(Regex("""\s+(?:en|avec|dans|par)\s+""")).trim().take(70)
+            val term = prompt.split(Regex("""\s+(?:en|avec|dans|par)\s+"""), limit = 2).first().trim().take(70)
             if (term.isNotBlank()) {
                 seen.add(term.lowercase())
                 out.put(JSONObject().put("term", term).put("explanation", response.trim().take(900)).put("subject", subject))
