@@ -5,10 +5,18 @@ on:
     branches: [original-brain-foundation]
     paths:
       - "brain/**"
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
       - ".github/workflows/brain-source-check.yml"
   pull_request:
     paths:
       - "brain/**"
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
       - ".github/workflows/brain-source-check.yml"
 
 jobs:
