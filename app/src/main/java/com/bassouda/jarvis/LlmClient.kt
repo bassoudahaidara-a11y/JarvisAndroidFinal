@@ -27,7 +27,7 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
             "Documents : create_pdf ou create_document. Code : quand on te demande un code, un script ou un programme, utilise create_code (jamais de code dans ta réponse texte) et dis une seule phrase. " +
             "Vidéos : show_video, play_video, record_video. " +
             "Les résultats de calcul, météo, devises, agenda et recherche web s'affichent seuls dans une carte à l'écran : ne les recopie pas, conclus en une phrase. " +
-            "Téléphone : applications, fichiers, contacts, SMS, WhatsApp, e-mail, agenda, notes, GPS, musique, lecture et contrôle de l'écran. " +
+            "Téléphone : applications, fichiers, contacts, SMS, WhatsApp, e-mail, agenda, notes, GPS, musique, lecture de l'écran, clic sur un texte, saisie, toucher à des coordonnées, appui long, glissement haut/bas/gauche/droite et glisser-déposer entre coordonnées. Lis l'écran avant une action si la cible n'est pas claire ; utilise les libellés accessibles plutôt que d'inventer des coordonnées. " +
             "Pour éteindre la lampe, appelle flashlight avec on=false. Pour une tâche en plusieurs étapes, appelle les outils un par un. Les actions sensibles (SMS, suppression, téléchargement) affichent " +
             "une fenêtre d'autorisation : annonce brièvement ce que tu vas faire. N'invente jamais un résultat d'outil."
 
