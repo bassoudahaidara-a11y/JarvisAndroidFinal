@@ -792,7 +792,7 @@ class JarvisService : Service() {
         val bye = LocalBrain.isGoodbye(cmd)
         val storyAnswer = OfflineStoryLibrary.respond(cmd)
         val t = tools
-        var groqTrainingPair: Pair<String, String>? = null
+        var learningMode = "offline"
         val answer: String = when {
             bye -> "À bientôt."
             storyAnswer != null -> storyAnswer
@@ -808,7 +808,7 @@ class JarvisService : Service() {
                         if (onlineAnswer.startsWith("Erreur réseau") || onlineAnswer.startsWith("Erreur Groq")) {
                             LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
                         } else {
-                            groqTrainingPair = cmd to onlineAnswer
+                            learningMode = "groq"
                             onlineAnswer
                         }
                     }
@@ -826,12 +826,12 @@ class JarvisService : Service() {
                 }
             }
         }
-        // Collecte locale facultative ; les exemples restent non vérifiés jusqu'à une relecture humaine.
-        groqTrainingPair?.let { (question, response) ->
-            if (prefs.getBoolean("learning_capture_enabled", false)) {
-                try { ConversationLearningStore(this).record(question, response) }
-                catch (_: Exception) { Bus.post(Ev.Msg("Impossible d’enregistrer cet échange pour l’apprentissage.", false, true)) }
-            }
+        // Collecte facultative des échanges des deux moteurs. Les phrases restent privées
+        // et ne deviennent jamais des notions validées sans relecture humaine.
+        if (prefs.getBoolean("learning_capture_enabled", false) &&
+            answer.isNotBlank() && !answer.startsWith("Erreur réseau") && !answer.startsWith("Erreur Groq")) {
+            try { ConversationLearningStore(this).record(cmd, answer, learningMode) }
+            catch (_: Exception) { Bus.post(Ev.Msg("Impossible d’enregistrer cet échange pour l’apprentissage.", false, true)) }
         }
         Bus.thinking = false; Bus.state()
         if (bye) handler.post {
