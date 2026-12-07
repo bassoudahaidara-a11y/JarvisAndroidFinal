@@ -349,7 +349,7 @@ object LocalBrain {
         // --- Réglages rapides ---
         if (short && !question) {
             if (has("lampe", "torche")) return done(run("flashlight", "on" to !off), if (off) "Lampe éteinte." else "Lampe allumée.")
-            Regex("volume\\D*(\d{1,3})").find(s)?.let { return run("set_volume", "percent" to it.groupValues[1].toInt().coerceIn(0, 100)) }
+            Regex("volume\\D*(\\d{1,3})").find(s)?.let { return run("set_volume", "percent" to it.groupValues[1].toInt().coerceIn(0, 100)) }
             if (has("coupe le son", "mute", "muet")) return done(run("set_volume", "percent" to 0), "Son coupé.")
             if (has("remets le son", "remet le son")) return done(run("set_volume", "percent" to 50), "Son remis.")
             if (has("volume") || has("plus fort", "moins fort")) {
@@ -363,7 +363,7 @@ object LocalBrain {
             if (has("silencieux", "mode silence")) return done(run("set_ringer", "mode" to "silent"), "Mode silencieux activé.")
             if (has("vibreur", "vibration", "vibrer")) return done(run("set_ringer", "mode" to "vibrate"), "Mode vibreur activé.")
             if (has("mode normal", "sonnerie normale", "remets la sonnerie")) return done(run("set_ringer", "mode" to "normal"), "Sonnerie rétablie.")
-            Regex("luminosite\\D*(\d{1,3})").find(s)?.let { return run("set_brightness", "percent" to it.groupValues[1].toInt().coerceIn(1, 100)) }
+            Regex("luminosite\\D*(\\d{1,3})").find(s)?.let { return run("set_brightness", "percent" to it.groupValues[1].toInt().coerceIn(1, 100)) }
             if (has("luminosite", "eclaire l'ecran")) {
                 return when {
                     has("max") -> run("set_brightness", "percent" to 100)
@@ -373,12 +373,12 @@ object LocalBrain {
                 }
             }
             if (has("alarme", "reveille")) {
-                Regex("(\d{1,2})\\s*(?:h|heures?|:)\\s*(\d{2})?").find(s)?.let {
+                Regex("(\\d{1,2})\\s*(?:h|heures?|:)\\s*(\\d{2})?").find(s)?.let {
                     return run("set_alarm", "hour" to it.groupValues[1].toInt(), "minute" to (it.groupValues[2].toIntOrNull() ?: 0))
                 }
             }
             if (has("minuteur", "chrono", "timer", "compte a rebours")) {
-                Regex("(\d+)\\s*(heures?|minutes?|min|secondes?|sec|s)\\b").find(s)?.let {
+                Regex("(\\d+)\\s*(heures?|minutes?|min|secondes?|sec|s)\\b").find(s)?.let {
                     val n = it.groupValues[1].toInt()
                     val sec = when { it.groupValues[2].startsWith("h") -> n * 3600; it.groupValues[2].startsWith("m") -> n * 60; else -> n }
                     return run("set_timer", "seconds" to sec)
