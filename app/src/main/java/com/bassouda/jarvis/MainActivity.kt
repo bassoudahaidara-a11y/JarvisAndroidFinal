@@ -348,6 +348,7 @@ class MainActivity : Activity() {
             launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
         })
         box.addView(toggleRow("Écoute en arrière-plan", "Activée par défaut : dites « Jarvis » ou « Bassouda » même lorsque l'écran est éteint et le téléphone verrouillé. Le voyant vert Android reste visible pendant l'accès au micro. Désactivez cette option pour arrêter la veille vocale.", "bg_enabled", true))
+        box.addView(toggleRow("Collecte pour entraîner mon IA", "Quand cette option est activée, les échanges texte avec Groq sont enregistrés dans le stockage privé de Jarvis. Ils restent non vérifiés et ne sont pas utilisés automatiquement pour entraîner le modèle. Désactivez pour arrêter la collecte.", "learning_capture_enabled", false))
         box.addView(toggleRow("Maintenir le processeur actif", "Option avancée ; l'écoute est suspendue lorsque l'écran s'éteint.", "wakelock", false))
         box.addView(TextView(this).apply {
             text = "Les sons et notifications normaux du téléphone restent inchangés."
