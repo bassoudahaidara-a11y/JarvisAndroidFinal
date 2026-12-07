@@ -192,12 +192,29 @@ class ConversationLearningStore(context: Context) {
 
     private fun extractConcepts(question: String, response: String, subject: String): JSONArray {
         val out = JSONArray()
-        val prompt = Regex("""(?iu)(?:que signifie|que veut dire|définition de|definition de|définis|definis|c'est quoi|c est quoi)\s+(?:le |la |l'|un |une )?(.+?)[?!.]*$""")
+        val seen = linkedSetOf<String>()
+        val prompt = Regex("""(?iu)(?:que signifie|que veut dire|définition de|definition de|définis|definis|c'est quoi|c est quoi|explique(?:-moi| moi)?(?: le sens de| la notion de| le concept de)?|donne la définition de|donne la definition de)\s+(?:le |la |l'|un |une )?(.+?)[?!.]*$""")
             .find(question.trim())?.groupValues?.getOrNull(1)?.trim()?.trimEnd('?', '.', '!')
         if (!prompt.isNullOrBlank() && response.trim().length >= 25) {
-            val term = prompt.take(70)
-            val explanation = response.trim().take(900)
-            out.put(JSONObject().put("term", term).put("explanation", explanation).put("subject", subject))
+            val term = prompt.substringBefore(Regex("""\s+(?:en|avec|dans|par)\s+""")).trim().take(70)
+            if (term.isNotBlank()) {
+                seen.add(term.lowercase())
+                out.put(JSONObject().put("term", term).put("explanation", response.trim().take(900)).put("subject", subject))
+            }
+        }
+
+        // Repère aussi les définitions formulées spontanément dans la réponse.
+        val definition = Regex("""(?iu)(?:^|[.!?]\s*)(?:le |la |les |un |une |l')?([\p{L}][\p{L}' -]{1,42}?)\s+(?:est|désigne|signifie|correspond à|se définit comme)\s+([^.!?]{20,260})""")
+        for (match in definition.findAll(response)) {
+            if (out.length() >= 6) break
+            val term = match.groupValues[1].trim().trim(',', ':', ';')
+            val explanation = match.groupValues[2].trim()
+            val key = term.lowercase()
+            if (term.length < 2 || key in seen || explanation.length < 20) continue
+            seen.add(key)
+            out.put(JSONObject().put("term", term.take(70))
+                .put("explanation", explanation.take(500))
+                .put("subject", subject))
         }
         return out
     }
