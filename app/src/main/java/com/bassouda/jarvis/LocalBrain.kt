@@ -400,7 +400,7 @@ object LocalBrain {
         if (words <= 5) {
             if (has("retour", "en arriere")) return run("press", "button" to "back")
             if (has("accueil")) return run("press", "button" to "home")
-            if (has("recents", "multitache", "barre des taches", "applications recentes")) return run("press", "button" to "recents")
+            if (has("recents", "multitache", "barre des taches", "barre de taches", "applications recentes")) return run("press", "button" to "recents")
             if (has("notifications", "barre de notification")) return run("press", "button" to "notifications")
             if (has("verrouille")) return run("press", "button" to "lock")
             if (has("parametres rapides")) return run("press", "button" to "quick_settings")
