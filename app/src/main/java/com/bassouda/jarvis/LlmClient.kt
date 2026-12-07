@@ -35,7 +35,7 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
             "battery", "flashlight", "set_volume", "open_url")
 
         private val GROUPS: List<Pair<Regex, List<String>>> = listOf(
-            Regex("écran|ecran|clique|appuie|touche|écris|ecris|tape|défile|defile|descend|remonte|retour|accueil|notification|verrouill|bouton|lis ", RegexOption.IGNORE_CASE) to listOf("read_screen", "click_text", "type_text", "scroll", "press", "wait"),
+            Regex("écran|ecran|clique|appuie|touche|écris|ecris|tape|défile|defile|descend|remonte|glisse|glisser|balaye|swipe|déplace|deplace|maintien|appui long|retour|accueil|notification|verrouill|bouton|lis |barre des tâches|multitâche", RegexOption.IGNORE_CASE) to listOf("read_screen", "click_text", "type_text", "scroll", "swipe", "tap_at", "long_press", "drag", "press", "wait"),
             Regex("fichier|photo|image|pdf|document|vidéo|video|musique|dossier|téléchargement|telechargement|galerie|supprime|efface|partage|télécharge|telecharge|enregistre", RegexOption.IGNORE_CASE) to listOf("search_files", "open_file", "read_text_file", "share_file", "delete_file", "download_file", "save_image", "show_video", "describe_image"),
             Regex("appel|contact|sms|message|numéro|numero|whatsapp|mail|courriel|envoie|écris à|ecris a|partage", RegexOption.IGNORE_CASE) to listOf("call", "call_contact", "search_contacts", "dial", "send_sms", "send_sms_now", "whatsapp", "send_email", "read_sms", "share_text"),
             Regex("alarme|minuteur|chrono|réveil|reveil|agenda|rendez|calendrier|événement|evenement|rappel|note", RegexOption.IGNORE_CASE) to listOf("set_alarm", "set_timer", "add_calendar_event", "read_calendar", "note_add", "note_list", "note_clear"),
@@ -186,7 +186,7 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
                 val out = if (name == "describe_image") {
                     try { describeImage(args.optString("source"), args.optString("question")) } catch (e: Exception) { "Erreur : ${e.message}" }
                 } else tools.run(name, args)
-                if (name == "open_app" || name == "whatsapp" || name == "open_url") selected.addAll(listOf("read_screen", "click_text", "type_text", "scroll", "press", "wait"))
+                if (name == "open_app" || name == "whatsapp" || name == "open_url") selected.addAll(listOf("read_screen", "click_text", "type_text", "scroll", "swipe", "tap_at", "long_press", "drag", "press", "wait"))
                 if (name == "generate_image") selected.add("save_image")
                 history.put(JSONObject().put("role", "tool").put("tool_call_id", c.getString("id")).put("content", out.take(5000)))
             }
