@@ -7,20 +7,21 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
 
-/** Archive locale des réponses finales de Groq, analysées avant toute validation. */
+/** Archive locale des échanges, quel que soit le moteur, avec extraction prudente de notions. */
 class ConversationLearningStore(context: Context) {
     private val appContext = context.applicationContext
     private val file: File get() = File(appContext.filesDir, "learning/pending.jsonl")
 
     data class Stats(
-        val total: Int, val analyzed: Int, val reviewed: Int,
-        val approved: Int, val rejected: Int, val trained: Int, val duplicates: Int
+        val total: Int, val groq: Int, val offline: Int, val analyzed: Int,
+        val reviewed: Int, val approved: Int, val rejected: Int, val trained: Int,
+        val duplicates: Int, val conceptCandidates: Int, val validatedConcepts: Int
     ) {
         val pending: Int get() = (total - reviewed).coerceAtLeast(0)
     }
 
     @Synchronized
-    fun record(question: String, response: String): Boolean {
+    fun record(question: String, response: String, mode: String = "groq"): Boolean {
         val q = question.trim()
         val a = response.trim()
         if (q.isEmpty() || a.isEmpty()) return false
@@ -30,12 +31,14 @@ class ConversationLearningStore(context: Context) {
         val digest = fingerprint(q, a)
         val duplicate = readItems().any { it.optString("fingerprint") == digest }
         val analysis = analyze(q, a)
+        val concepts = extractConcepts(q, a, analysis.first)
         val item = JSONObject()
             .put("instruction", q)
             .put("response", a)
-            .put("source_id", "groq-exchange-" + UUID.randomUUID().toString())
+            .put("source_id", "conversation-" + UUID.randomUUID().toString())
             .put("created_at", System.currentTimeMillis())
-            .put("source", "groq_final_answer")
+            .put("mode", if (mode == "groq") "groq" else "offline")
+            .put("source", "user_conversation")
             .put("license", "pending-human-review")
             .put("verified", false)
             .put("review_status", "pending")
@@ -44,6 +47,8 @@ class ConversationLearningStore(context: Context) {
             .put("topic", analysis.first)
             .put("analysis_status", "complete")
             .put("analysis_flags", analysis.second)
+            .put("concepts", concepts)
+            .put("concept_status", if (concepts.length() > 0) "pending" else "no_concept_detected")
             .put("duplicate", duplicate)
             .put("fingerprint", digest)
         file.appendText(item.toString() + "\n", Charsets.UTF_8)
@@ -55,13 +60,35 @@ class ConversationLearningStore(context: Context) {
         val items = readItems()
         return Stats(
             total = items.size,
+            groq = items.count { it.optString("mode", "groq") == "groq" },
+            offline = items.count { it.optString("mode") == "offline" },
             analyzed = items.count { it.optString("analysis_status") == "complete" },
             reviewed = items.count { it.optString("review_status", "pending") == "approved" || it.optString("review_status") == "rejected" },
             approved = items.count { it.optString("review_status") == "approved" && it.optBoolean("verified", false) },
             rejected = items.count { it.optString("review_status") == "rejected" },
             trained = items.count { it.optString("training_status") == "trained" },
-            duplicates = items.count { it.optBoolean("duplicate", false) }
+            duplicates = items.count { it.optBoolean("duplicate", false) },
+            conceptCandidates = items.sumOf { it.optJSONArray("concepts")?.length() ?: 0 },
+            validatedConcepts = items.filter { it.optString("review_status") == "approved" && it.optBoolean("verified", false) }
+                .sumOf { it.optJSONArray("concepts")?.length() ?: 0 }
         )
+    }
+
+    /** Nombre de notions distinctes relues et validées, par domaine. */
+    @Synchronized
+    fun validatedConceptsBySubject(): Map<String, Int> {
+        val unique = linkedMapOf<String, MutableSet<String>>()
+        for (item in readItems()) {
+            if (item.optString("review_status") != "approved" || !item.optBoolean("verified", false)) continue
+            val subject = item.optString("subject", "général")
+            val terms = unique.getOrPut(subject) { linkedSetOf() }
+            val concepts = item.optJSONArray("concepts") ?: continue
+            for (i in 0 until concepts.length()) {
+                val term = concepts.optJSONObject(i)?.optString("term")?.trim()?.lowercase().orEmpty()
+                if (term.isNotBlank()) terms.add(term)
+            }
+        }
+        return unique.mapValues { it.value.size }
     }
 
     @Synchronized
@@ -75,6 +102,11 @@ class ConversationLearningStore(context: Context) {
         val target = items.firstOrNull { it.optString("source_id") == sourceId } ?: return false
         target.put("verified", approve)
         target.put("review_status", if (approve) "approved" else "rejected")
+        target.put("concept_status", when {
+            !approve -> "rejected"
+            (target.optJSONArray("concepts")?.length() ?: 0) > 0 -> "approved"
+            else -> "no_concept_detected"
+        })
         target.put("reviewed_at", System.currentTimeMillis())
         rewrite(items)
         return true
@@ -82,6 +114,31 @@ class ConversationLearningStore(context: Context) {
 
     @Synchronized
     fun exportJsonl(): String = if (file.isFile) file.readText(Charsets.UTF_8) else ""
+
+    @Synchronized
+    fun exportValidatedConceptsJsonl(): String {
+        val lines = ArrayList<String>()
+        for (item in readItems()) {
+            if (item.optString("review_status") != "approved" || !item.optBoolean("verified", false)) continue
+            val concepts = item.optJSONArray("concepts") ?: continue
+            for (i in 0 until concepts.length()) {
+                val concept = concepts.optJSONObject(i) ?: continue
+                val term = concept.optString("term").trim()
+                val explanation = concept.optString("explanation").trim()
+                if (term.isBlank() || explanation.isBlank()) continue
+                lines.add(JSONObject()
+                    .put("instruction", "Explique la notion de $term avec tes propres mots et donne son sens général.")
+                    .put("response", explanation)
+                    .put("source_id", item.optString("source_id"))
+                    .put("license", item.optString("license", "pending-human-review"))
+                    .put("verified", true)
+                    .put("subject", item.optString("subject", "general"))
+                    .put("topic", term)
+                    .toString())
+            }
+        }
+        return lines.joinToString(separator = "\n", postfix = if (lines.isEmpty()) "" else "\n")
+    }
 
     fun pendingFile(): File = file
 
@@ -92,6 +149,15 @@ class ConversationLearningStore(context: Context) {
         }.toMutableList()
         var migrated = false
         for (item in items) {
+            if (!item.has("mode")) { item.put("mode", "groq"); migrated = true }
+            if (!item.has("concepts")) {
+                item.put("concepts", extractConcepts(item.optString("instruction"), item.optString("response"), item.optString("subject", "général")))
+                migrated = true
+            }
+            if (!item.has("concept_status")) {
+                item.put("concept_status", if ((item.optJSONArray("concepts")?.length() ?: 0) > 0) "pending" else "no_concept_detected")
+                migrated = true
+            }
             if (item.optString("analysis_status") != "complete") {
                 val analysis = analyze(item.optString("instruction"), item.optString("response"))
                 item.put("subject", analysis.first)
@@ -100,7 +166,7 @@ class ConversationLearningStore(context: Context) {
                     .put("analysis_flags", analysis.second)
                 if (!item.has("review_status")) item.put("review_status", if (item.optBoolean("verified", false)) "approved" else "pending")
                 if (!item.has("training_status")) item.put("training_status", "not_trained")
-                if (!item.has("source")) item.put("source", "groq_final_answer")
+                if (!item.has("source")) item.put("source", "user_conversation")
                 migrated = true
             }
         }
@@ -122,6 +188,18 @@ class ConversationLearningStore(context: Context) {
     private fun fingerprint(question: String, response: String): String {
         val raw = (question.lowercase().trim() + "\u0000" + response.lowercase().trim()).toByteArray(Charsets.UTF_8)
         return MessageDigest.getInstance("SHA-256").digest(raw).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun extractConcepts(question: String, response: String, subject: String): JSONArray {
+        val out = JSONArray()
+        val prompt = Regex("""(?iu)(?:que signifie|que veut dire|définition de|definition de|définis|definis|c'est quoi|c est quoi)\s+(?:le |la |l'|un |une )?(.+?)[?!.]*$""")
+            .find(question.trim())?.groupValues?.getOrNull(1)?.trim()?.trimEnd('?', '.', '!')
+        if (!prompt.isNullOrBlank() && response.trim().length >= 25) {
+            val term = prompt.take(70)
+            val explanation = response.trim().take(900)
+            out.put(JSONObject().put("term", term).put("explanation", explanation).put("subject", subject))
+        }
+        return out
     }
 
     private fun analyze(question: String, response: String): Pair<String, JSONArray> {
