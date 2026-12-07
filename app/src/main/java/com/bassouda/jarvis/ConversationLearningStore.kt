@@ -87,9 +87,25 @@ class ConversationLearningStore(context: Context) {
 
     private fun readItems(): MutableList<JSONObject> {
         if (!file.isFile) return mutableListOf()
-        return file.readLines(Charsets.UTF_8).mapNotNull { line ->
+        val items = file.readLines(Charsets.UTF_8).mapNotNull { line ->
             if (line.isBlank()) null else try { JSONObject(line) } catch (_: Exception) { null }
         }.toMutableList()
+        var migrated = false
+        for (item in items) {
+            if (item.optString("analysis_status") != "complete") {
+                val analysis = analyze(item.optString("instruction"), item.optString("response"))
+                item.put("subject", analysis.first)
+                    .put("topic", analysis.first)
+                    .put("analysis_status", "complete")
+                    .put("analysis_flags", analysis.second)
+                if (!item.has("review_status")) item.put("review_status", if (item.optBoolean("verified", false)) "approved" else "pending")
+                if (!item.has("training_status")) item.put("training_status", "not_trained")
+                if (!item.has("source")) item.put("source", "groq_final_answer")
+                migrated = true
+            }
+        }
+        if (migrated) rewrite(items)
+        return items
     }
 
     private fun rewrite(items: List<JSONObject>) {
