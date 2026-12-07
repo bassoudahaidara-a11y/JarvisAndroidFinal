@@ -1,5 +1,6 @@
 name: Original brain source checks
 # Build and test the learning-capture and Android accessibility gesture updates
+# Pull-request verification branch for the current app revision
 
 on:
   push:
