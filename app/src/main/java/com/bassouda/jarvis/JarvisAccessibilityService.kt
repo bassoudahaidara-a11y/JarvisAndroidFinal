@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 /** Actions d'accessibilité : lecture, clic, saisie, gestes et boutons système. */
+// CI validation includes the expanded gesture service.
 class JarvisAccessibilityService : AccessibilityService() {
     companion object { @Volatile var instance: JarvisAccessibilityService? = null }
 
