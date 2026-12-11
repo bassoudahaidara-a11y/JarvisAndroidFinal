@@ -211,7 +211,10 @@ class DeviceTools(private val a: Context) {
             "routine_delete" -> {
                 val name = i.getString("name")
                 if (!ask("Supprimer la routine « $name » ?")) "Suppression annulée."
-                else if (DeviceRoutineStore.delete(a, name)) "Routine supprimée." else "Routine introuvable."
+                else if (DeviceRoutineStore.delete(a, name)) {
+                    val cancelled = DeviceRoutineScheduler.cancelForRoutine(a, name)
+                    "Routine supprimée." + if (cancelled > 0) " $cancelled programmation(s) annulée(s)." else ""
+                } else "Routine introuvable."
             }
             "routine_schedule" -> {
                 val name = i.getString("name")
