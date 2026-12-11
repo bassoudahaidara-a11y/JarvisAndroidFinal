@@ -41,6 +41,7 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
             Regex("code|script|programme|python|kotlin|java|html|css|sql|fonction|algorithme|application|site web|bash|développe|developpe|programm", RegexOption.IGNORE_CASE) to listOf("create_code"),
             Regex("gps|itinéraire|itineraire|navigue|route|où suis|ou suis|position|localis|carte|trajet|près|pres de|autour", RegexOption.IGNORE_CASE) to listOf("navigate", "get_location", "open_browser_search"),
             Regex("luminosité|luminosite|sonnerie|silencieux|vibreur|stockage|mémoire|memoire|espace|modèle|modele|android|presse|copie|colle|wifi|bluetooth|paramètre|parametre|réglage|reglage|appareil|applications", RegexOption.IGNORE_CASE) to listOf("adjust_brightness", "set_brightness", "set_ringer", "device_info", "clipboard_get", "clipboard_set", "open_settings", "list_apps"),
+            Regex("routine|scenarios? automatique|mode travail|mode etude|mode nuit", RegexOption.IGNORE_CASE) to listOf("routine_save", "routine_list", "routine_run", "routine_delete"),
             Regex("euro|dollar|franc|cfa|xof|devise|monnaie|taux|convertis|change", RegexOption.IGNORE_CASE) to listOf("convert_currency")
         )
     }
