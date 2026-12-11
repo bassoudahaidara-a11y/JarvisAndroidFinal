@@ -216,15 +216,35 @@ class DeviceTools(private val a: Context) {
             "routine_run" -> {
                 val routine = DeviceRoutineStore.find(a, i.getString("name"))
                     ?: return "Routine introuvable."
-                if (!ask("Exécuter la routine « ${routine.name} » avec ${routine.steps.size} action(s) ?")) "Exécution annulée."
+                if (!ask("Exécuter la routine « ${routine.name} » avec ${routine.steps.size} étape(s) ?")) "Exécution annulée."
                 else {
-                    val results = routine.steps.mapIndexed { index, step ->
-                        val action = step.optString("action")
-                        val args = step.optJSONObject("args") ?: JSONObject()
-                        val result = run(action, args)
-                        "${index + 1}. $action : $result"
+                    val first = routine.steps.first()
+                    val condition = first.optString("action")
+                    val conditionArgs = first.optJSONObject("args") ?: JSONObject()
+                    val batteryIntent = a.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val batteryLevel = batteryIntent?.let {
+                        it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 /
+                            it.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                    } ?: -1
+                    val charging = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) in
+                        listOf(BatteryManager.BATTERY_STATUS_CHARGING, BatteryManager.BATTERY_STATUS_FULL)
+                    val conditionOk = when (condition) {
+                        "if_battery_below" -> batteryLevel >= 0 && batteryLevel < conditionArgs.optInt("percent", 0)
+                        "if_charging" -> charging
+                        else -> true
                     }
-                    results.joinToString("\n")
+                    if (!conditionOk) "Condition non remplie : aucune action exécutée."
+                    else {
+                        val startIndex = if (condition in setOf("if_battery_below", "if_charging")) 1 else 0
+                        val results = routine.steps.drop(startIndex).mapIndexed { index, step ->
+                            val action = step.optString("action")
+                            val args = step.optJSONObject("args") ?: JSONObject()
+                            val result = run(action, args)
+                            "${index + startIndex + 1}. $action : $result"
+                        }
+                        if (results.isEmpty()) "Condition remplie. Aucune action supplémentaire."
+                        else results.joinToString("\n")
+                    }
                 }
             }
             else -> "Outil inconnu : $name"
@@ -660,7 +680,7 @@ class DeviceTools(private val a: Context) {
             put(t("scroll", "Fait défiler.", mapOf("direction" to "down ou up"), emptyList()))
             put(t("press", "Bouton système.", mapOf("button" to "back, home, recents, notifications, quick_settings, lock, screenshot, power")))
             put(t("wait", "Attend un instant.", mapOf("ms" to "int:Millisecondes"), emptyList()))
-            put(t("routine_save", "Enregistre une routine locale de 1 à 8 actions non destructives.", mapOf("name" to "Nom de routine", "steps" to "Étapes : action + args")))
+            put(t("routine_save", "Enregistre une routine locale de 1 à 8 étapes non destructives. Une première étape conditionnelle facultative peut être if_battery_below avec args.percent (1 à 99), ou if_charging. Les actions suivantes : open_app, open_settings, set_volume, adjust_volume, set_brightness, adjust_brightness, set_ringer, flashlight.", mapOf("name" to "Nom de routine", "steps" to "Étapes : action + args")))
             put(t("routine_list", "Liste les routines enregistrées sur cet appareil."))
             put(t("routine_run", "Exécute une routine enregistrée après confirmation explicite.", mapOf("name" to "Nom de routine")))
             put(t("routine_delete", "Supprime une routine enregistrée.", mapOf("name" to "Nom de routine")))
