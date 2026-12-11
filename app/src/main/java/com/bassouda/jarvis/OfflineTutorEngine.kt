@@ -330,6 +330,10 @@ object OfflineTutorEngine {
             } else answered++
             return correction(current.exercise)
         }
+        if (q.contains("entraine moi sur mes points faibles") || q.contains("exercice recommande") || q.contains("exercice adapte")) {
+            val weak = context?.let { OfflineTutorProgressStore.weakestTopic(it) }
+            return if (weak == null) start() else start(weak)
+        }
         if (q.contains("un autre exercice") || q.contains("question suivante")) return start(session?.exercise?.topic)
         if (q.contains("interroge moi") || q.contains("fais moi un exercice") || q.contains("donne moi un exercice") || q.contains("commence un quiz") || q.startsWith("exercice de ") || q.startsWith("exercice en ")) {
             val topic = bank.firstOrNull { q.contains(norm(it.topic)) || q.contains(norm(it.domain)) }?.topic
