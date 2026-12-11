@@ -132,7 +132,7 @@ object OfflineConversationEngine {
 
         if (context != null) memoryResponse(text, context)?.let { return remember(it) }
 
-        OfflineTutorEngine.respond(text)?.let { return remember(it) }
+        OfflineTutorEngine.respond(text, context)?.let { return remember(it) }
 
         if (isGreeting(text)) return remember("Bonjour ! Je suis disponible, même hors ligne. Que souhaitez-vous apprendre ou faire ?")
         if (isThanks(text)) return remember("Avec plaisir. Je suis là pour vous aider.")
