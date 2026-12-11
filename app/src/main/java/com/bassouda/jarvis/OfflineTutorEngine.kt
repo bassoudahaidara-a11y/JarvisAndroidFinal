@@ -1,5 +1,6 @@
 package com.bassouda.jarvis
 
+import android.content.Context
 import java.text.Normalizer
 import java.util.Locale
 import kotlin.random.Random
@@ -254,7 +255,8 @@ object OfflineTutorEngine {
     fun availableDomains(): List<String> = bank.map { it.domain }.distinct().sorted()
     @Synchronized fun currentScore(): Pair<Int, Int> = score to answered
 
-    @Synchronized fun reset() {
+    @Synchronized fun reset(context: Context? = null) {
+        if (context != null) OfflineTutorProgressStore.clear(context)
         session = null
         previous = emptySet()
         score = 0
@@ -281,7 +283,8 @@ object OfflineTutorEngine {
         return "Exercice — " + item.domain + " / " + item.topic + "\\n\\n" + item.prompt + "\\n\\nRéponds directement. Dis « indice » si tu bloques."
     }
 
-    @Synchronized fun respond(raw: String): String? {
+    @Synchronized fun respond(raw: String, context: Context? = null): String? {
+        if (context != null) OfflineTutorProgressStore.load(context).let { score = it.correct; answered = it.answered }
         val q = norm(raw)
         if (q.isBlank()) return null
         if (q.contains("arrete l exercice") || q.contains("stop exercice") || q.contains("termine le quiz")) {
@@ -298,7 +301,9 @@ object OfflineTutorEngine {
         if (q.contains("corrige") || q == "la correction") {
             val current = session ?: return "Aucune correction en attente."
             session = null
-            answered++
+            if (context != null) {
+                OfflineTutorProgressStore.record(context, current.exercise.topic, false).let { score = it.correct; answered = it.answered }
+            } else answered++
             return correction(current.exercise)
         }
         if (q.contains("un autre exercice") || q.contains("question suivante")) return start(session?.exercise?.topic)
@@ -308,7 +313,7 @@ object OfflineTutorEngine {
         }
         val current = session ?: return null
         if (!looksLikeAnswer(q)) return null
-        return check(current.exercise, raw)
+        return check(current.exercise, raw, context)
     }
 
     private fun looksLikeAnswer(q: String): Boolean {
@@ -318,16 +323,20 @@ object OfflineTutorEngine {
         return q.split(" ").size <= 7 && q.length >= 2
     }
 
-    private fun check(item: Exercise, raw: String): String {
+    private fun check(item: Exercise, raw: String, context: Context?): String {
         val actual = norm(raw).removePrefix("la reponse est ").trim()
         val expected = norm(item.expected)
         val a = actual.replace(",", ".").toDoubleOrNull()
         val b = expected.replace(",", ".").toDoubleOrNull()
         val correct = actual == expected || (a != null && b != null && kotlin.math.abs(a - b) < 1e-9) ||
             (expected == "coeur" && actual == "cœur")
-        answered++
+        if (context != null) {
+            OfflineTutorProgressStore.record(context, item.topic, correct).let { score = it.correct; answered = it.answered }
+        } else {
+            answered++
+            if (correct) score++
+        }
         session = null
-        if (correct) score++
         val opening = if (correct) "Bravo, c’est correct !" else "Pas tout à fait. La réponse attendue est : " + item.expected + "."
         return opening + "\\n\\n" + item.explanation + "\\n\\nScore : " + score + "/" + answered + ". Demande un autre exercice pour continuer."
     }
