@@ -210,7 +210,7 @@ object OfflineConversationEngine {
 
     /** Commandes explicites de gestion de la mémoire personnelle locale. */
     private fun memoryResponse(text: String, context: Context): String? {
-        val save = Regex("^(?:souviens toi que|retiens que|memorise que|garde en memoire que|note dans ta memoire que)\\s+(.+)$").find(text)
+        val save = Regex("^(?:souviens[- ]toi que|retiens que|memorise que|garde en memoire que|note dans ta memoire que|rappelle[- ]toi que)\\s+(.+)$").find(text)
         if (save != null) {
             val value = save.groupValues[1].trim().trimEnd('.', '!')
             if (value.length < 3) return "Que souhaites-tu exactement que je retienne ?"
@@ -227,7 +227,7 @@ object OfflineConversationEngine {
         }
 
         if (text in listOf("qu as tu memorise", "qu as tu retenu", "mes souvenirs", "liste mes souvenirs",
-                "montre ma memoire", "affiche ma memoire", "que sais tu sur moi")) {
+                "montre ma memoire", "affiche ma memoire", "que sais tu sur moi", "qu est ce que tu sais de moi")) {
             val items = OfflineMemoryStore.all(context, 20)
             if (items.isEmpty()) return "Ma mémoire personnelle est encore vide. Tu peux dire : « Souviens-toi que… »"
             return "Voici les ${items.size} souvenirs les plus récents :\n" +
