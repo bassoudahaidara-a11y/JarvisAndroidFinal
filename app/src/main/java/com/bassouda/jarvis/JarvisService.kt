@@ -398,7 +398,7 @@ class JarvisService : Service() {
             onlineClient != null -> {
                 val prompt = storyRequest?.prompt ?: cmd
                 val result = onlineClient.ask(prompt) { st -> Bus.post(Ev.Msg(st, false, true)) }
-                if (result.startsWith("Erreur réseau")) localAnswer() else result
+                if (result.startsWith("Erreur réseau")) (storyRequest?.let { StoryLibrary.offline(it) } ?: localAnswer()) else result
             }
             storyRequest != null -> StoryLibrary.offline(storyRequest)
             else -> localAnswer()
