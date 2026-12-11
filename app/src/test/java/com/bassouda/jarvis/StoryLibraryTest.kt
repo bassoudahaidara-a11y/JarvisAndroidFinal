@@ -29,6 +29,5 @@ class StoryLibraryTest {
         assertTrue(story.contains(","))
         assertTrue(story.contains("."))
         assertTrue(story.contains("?"))
-        assertTrue(story.contains("!").not() || story.contains("!"))
     }
 }
