@@ -326,11 +326,18 @@ object LocalBrain {
                 return run("search_files", "query" to clean(q), "kind" to kind)
             }
         }
+        if (has("mes routines programmees", "mes programmations", "routines programmees")) return run("routine_schedules")
+        Regex("""^(?:programme|planifie) la routine (.+) dans (\\d{1,5}) minutes?$""").find(s)?.let {
+            return run("routine_schedule", "name" to it.groupValues[1].trim(), "delay_minutes" to it.groupValues[2].toInt())
+        }
+        Regex("""^(?:annule|supprime) la programmation (\\d+)$""").find(s)?.let {
+            return run("routine_schedule_cancel", "id" to it.groupValues[1].toInt())
+        }
         if (has("mes routines", "liste mes routines", "quelles routines")) return run("routine_list")
-        Regex("""^(?:lance|execute|exécute|demarre) la routine\\s+(.+)$""").find(s)?.let {
+        Regex("""^(?:lance|execute|exécute|demarre) la routine (.+)$""").find(s)?.let {
             return run("routine_run", "name" to it.groupValues[1].trim())
         }
-        Regex("""^(?:supprime|efface) la routine\\s+(.+)$""").find(s)?.let {
+        Regex("""^(?:supprime|efface) la routine (.+)$""").find(s)?.let {
             return run("routine_delete", "name" to it.groupValues[1].trim())
         }
         if (short && has("liste") && has("application", "apps")) return run("list_apps")
