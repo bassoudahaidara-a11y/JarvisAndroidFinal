@@ -75,6 +75,17 @@ object DeviceRoutineScheduler {
     }
 
     @Synchronized
+    fun cancelForRoutine(context: Context, routineName: String): Int {
+        val entries = list(context)
+        val removed = entries.filter { it.routineName.equals(routineName, true) }
+        if (removed.isEmpty()) return 0
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        removed.forEach { manager.cancel(pendingIntent(context, it.id)) }
+        save(context, entries.filterNot { it.routineName.equals(routineName, true) })
+        return removed.size
+    }
+
+    @Synchronized
     internal fun consume(context: Context, id: Int): String? {
         val entry = list(context).firstOrNull { it.id == id } ?: return null
         save(context, list(context).filterNot { it.id == id })
