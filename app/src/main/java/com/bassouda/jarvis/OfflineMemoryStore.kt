@@ -66,7 +66,7 @@ object OfflineMemoryStore {
         val saved = if (duplicate != null) {
             duplicate.copy(category = category, updatedAt = now)
         } else {
-            Memory(now, clean, category.ifBlank { "Général" }, now, now)
+            Memory(maxOf(now, (items.maxOfOrNull { it.id } ?: 0L) + 1L), clean, category.ifBlank { "Général" }, now, now)
         }
         items.removeAll { it.id == saved.id }
         items.add(0, saved)
@@ -96,6 +96,8 @@ object OfflineMemoryStore {
         val index = items.indexOfFirst { it.id == id }
         if (index < 0) return null
         val old = items[index]
+        val duplicate = items.firstOrNull { it.id != id && it.text.equals(clean, ignoreCase = true) }
+        if (duplicate != null) return null
         val updated = old.copy(text = clean, updatedAt = System.currentTimeMillis())
         items[index] = updated
         writeAll(context, items)
