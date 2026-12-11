@@ -302,7 +302,7 @@ object OfflineTutorEngine {
             return correction(current.exercise)
         }
         if (q.contains("un autre exercice") || q.contains("question suivante")) return start(session?.exercise?.topic)
-        if (q.contains("interroge moi") || q.contains("fais moi un exercice") || q.contains("donne moi un exercice") || q.contains("commence un quiz")) {
+        if (q.contains("interroge moi") || q.contains("fais moi un exercice") || q.contains("donne moi un exercice") || q.contains("commence un quiz") || q.startsWith("exercice de ") || q.startsWith("exercice en ")) {
             val topic = bank.firstOrNull { q.contains(norm(it.topic)) || q.contains(norm(it.domain)) }?.topic
             return start(topic)
         }
