@@ -303,6 +303,12 @@ object OfflineTutorEngine {
             session = null
             return "Exercice arrêté. Score : " + score + "/" + answered
         }
+        if (q.contains("par matiere") || q.contains("par theme") || q.contains("mes points faibles")) {
+            val stats = context?.let { OfflineTutorProgressStore.topicSummary(it) }
+                ?: return "Acces aux statistiques indisponible."
+            return if (stats.isEmpty()) "Aucun resultat pour analyser tes matieres."
+            else "Resultats par theme, du plus difficile au mieux reussi :\\n" + stats.joinToString("\\n")
+        }
         if (q.contains("historique") || q.contains("mes progres") || q.contains("ma progression")) {
             val stats = context?.let { OfflineTutorProgressStore.load(it) }
                 ?: return "Historique detaille indisponible sans acces a la memoire locale."
