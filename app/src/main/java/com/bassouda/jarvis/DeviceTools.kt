@@ -222,6 +222,11 @@ class DeviceTools(private val a: Context) {
                 if (!ask("Programmer la routine « $name » dans $delay minute(s) ? Elle pourra modifier le volume ou la lampe torche sans nouvelle confirmation à l'heure prévue.")) "Programmation annulée."
                 else DeviceRoutineScheduler.schedule(a, name, delay)
             }
+            "routine_history" -> {
+                val history = DeviceRoutineScheduler.history(a)
+                if (history.isEmpty()) "Aucune exécution programmée enregistrée."
+                else history.joinToString("\n")
+            }
             "routine_schedules" -> {
                 val entries = DeviceRoutineScheduler.list(a)
                 if (entries.isEmpty()) "Aucune routine programmée."
@@ -717,6 +722,7 @@ class DeviceTools(private val a: Context) {
             put(t("routine_run", "Exécute une routine enregistrée après confirmation explicite.", mapOf("name" to "Nom de routine")))
             put(t("routine_schedule", "Programme une routine pour une seule exécution dans 1 à 10080 minutes. En arrière-plan, seules les actions volume et lampe torche sont autorisées. La programmation est perdue au redémarrage.", mapOf("name" to "Nom de routine", "delay_minutes" to "int:Délai en minutes")))
             put(t("routine_schedules", "Liste les routines programmées et leur délai approximatif."))
+            put(t("routine_history", "Affiche les 50 dernières exécutions automatiques et leurs résultats."))
             put(t("routine_schedule_cancel", "Annule une routine programmée par son identifiant.", mapOf("id" to "int:Identifiant de programmation")))
             put(t("routine_delete", "Supprime une routine enregistrée.", mapOf("name" to "Nom de routine")))
         }
