@@ -1,5 +1,6 @@
 package com.bassouda.jarvis
 
+import android.content.Context
 import java.text.Normalizer
 import java.util.Locale
 import kotlin.random.Random
@@ -125,9 +126,11 @@ object OfflineConversationEngine {
 
     /** Renvoie null si la phrase ne relève pas de ce moteur, afin de laisser les autres moteurs agir. */
     @Synchronized
-    fun respond(raw: String): String? {
+    fun respond(raw: String, context: Context? = null): String? {
         val text = normalize(LocalBrain.afterWake(raw) ?: raw)
         if (text.isBlank()) return null
+
+        if (context != null) memoryResponse(text, context)?.let { return remember(it) }
 
         OfflineTutorEngine.respond(text)?.let { return remember(it) }
 
@@ -193,6 +196,69 @@ object OfflineConversationEngine {
         }
         if (text == "aide tuteur" || text == "aide exercices") return remember(OfflineTutorEngine.help())
 
+        return null
+    }
+
+
+    /** Commandes explicites de gestion de la mémoire personnelle locale. */
+    private fun memoryResponse(text: String, context: Context): String? {
+        val save = Regex("^(?:souviens toi que|retiens que|memorise que|garde en memoire que|note dans ta memoire que)\\s+(.+)$").find(text)
+        if (save != null) {
+            val value = save.groupValues[1].trim().trimEnd('.', '!')
+            if (value.length < 3) return "Que souhaites-tu exactement que je retienne ?"
+            val category = when {
+                value.contains("aime") || value.contains("prefere") || value.contains("favori") -> "Préférences"
+                value.contains("objectif") || value.contains("projet") -> "Objectifs et projets"
+                value.contains("etude") || value.contains("apprends") || value.contains("cours") -> "Études"
+                value.contains("travaille") || value.contains("travail") -> "Travail"
+                else -> "Personnel"
+            }
+            val saved = OfflineMemoryStore.add(context, value, category)
+                ?: return "Je n'ai pas pu enregistrer ce souvenir. Reformule-le en une phrase courte."
+            return "C'est retenu dans ma mémoire privée sur cet appareil : « ${saved.text} ». Tu pourras me demander de le retrouver ou de l'oublier."
+        }
+
+        if (text in listOf("qu as tu memorise", "qu as tu retenu", "mes souvenirs", "liste mes souvenirs",
+                "montre ma memoire", "affiche ma memoire", "que sais tu sur moi")) {
+            val items = OfflineMemoryStore.all(context, 20)
+            if (items.isEmpty()) return "Ma mémoire personnelle est encore vide. Tu peux dire : « Souviens-toi que… »"
+            return "Voici les ${items.size} souvenirs les plus récents :\n" +
+                items.mapIndexed { index, item -> "${index + 1}. [${item.id}] ${item.text} (${item.category})" }.joinToString("\n")
+        }
+
+        val search = Regex("^(?:cherche|recherche|retrouve) dans (?:ta|ma) memoire\\s+(.+)$").find(text)
+        if (search != null) {
+            val found = OfflineMemoryStore.search(context, search.groupValues[1])
+            return if (found.isEmpty()) "Je n'ai trouvé aucun souvenir correspondant à « ${search.groupValues[1]} »."
+            else "J'ai retrouvé :\n" + found.joinToString("\n") { "[${it.id}] ${it.text}" }
+        }
+
+        val update = Regex("^modifie le souvenir\\s+(\\d+)\\s*[:,-]\\s*(.+)$").find(text)
+        if (update != null) {
+            val changed = OfflineMemoryStore.update(context, update.groupValues[1].toLong(), update.groupValues[2])
+            return if (changed == null) "Je ne trouve pas ce souvenir ou le nouveau texte est trop court."
+            else "Souvenir modifié : « ${changed.text} »."
+        }
+
+        if (text in listOf("efface toute ma memoire", "supprime toute ma memoire", "oublie tous mes souvenirs")) {
+            OfflineMemoryStore.clear(context)
+            return "Toute ma mémoire personnelle locale a été effacée."
+        }
+
+        val forget = Regex("^(?:oublie le souvenir|supprime de ta memoire|efface de ta memoire)\\s+(.+)$").find(text)
+        if (forget != null) {
+            val query = forget.groupValues[1].trim()
+            val id = query.toLongOrNull()
+            val removed = if (id != null) {
+                if (OfflineMemoryStore.delete(context, id)) 1 else 0
+            } else OfflineMemoryStore.deleteMatching(context, query)
+            return if (removed == 0) "Je n'ai trouvé aucun souvenir à supprimer pour « $query »."
+            else "$removed souvenir(s) supprimé(s) de ma mémoire locale."
+        }
+
+        if (text in listOf("combien de souvenirs as tu", "combien de souvenirs as-tu", "nombre de souvenirs")) {
+            return "Ma mémoire personnelle contient ${OfflineMemoryStore.count(context)} souvenir(s) sur cet appareil."
+        }
         return null
     }
 
