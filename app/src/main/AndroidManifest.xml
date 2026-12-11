@@ -41,6 +41,8 @@
         <service android:name=".JarvisService" android:exported="false"
             android:foregroundServiceType="microphone" />
 
+        <receiver android:name=".ScheduledRoutineReceiver" android:exported="false" />
+
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="com.bassouda.jarvis.fileprovider"
             android:exported="false" android:grantUriPermissions="true">
