@@ -237,11 +237,20 @@ class DeviceTools(private val a: Context) {
                     if (!conditionOk) "Condition non remplie : aucune action exécutée."
                     else {
                         val startIndex = if (condition in setOf("if_battery_below", "if_charging")) 1 else 0
-                        val results = routine.steps.drop(startIndex).mapIndexed { index, step ->
+                        val results = mutableListOf<String>()
+                        for ((index, step) in routine.steps.drop(startIndex).withIndex()) {
                             val action = step.optString("action")
                             val args = step.optJSONObject("args") ?: JSONObject()
                             val result = run(action, args)
-                            "${index + startIndex + 1}. $action : $result"
+                            results += "${index + startIndex + 1}. $action : $result"
+                            val failed = result.startsWith("Échec", true) ||
+                                result.startsWith("Erreur", true) ||
+                                result.startsWith("Autorisation Android refusée", true) ||
+                                result.startsWith("Application introuvable", true)
+                            if (failed) {
+                                results += "Routine interrompue pour éviter d'enchaîner les actions après un échec."
+                                break
+                            }
                         }
                         if (results.isEmpty()) "Condition remplie. Aucune action supplémentaire."
                         else results.joinToString("\n")
