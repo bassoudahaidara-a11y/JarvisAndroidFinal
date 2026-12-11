@@ -287,12 +287,22 @@ object OfflineTutorEngine {
         if (context != null) OfflineTutorProgressStore.load(context).let { score = it.correct; answered = it.answered }
         val q = norm(raw)
         if (q.isBlank()) return null
+        if (q in listOf("reinitialise mes resultats", "efface mes resultats", "recommence mon score")) {
+            if (context == null) return "Acces au stockage indisponible."
+            OfflineTutorProgressStore.clear(context)
+            score = 0
+            answered = 0
+            return "Tes resultats et ton historique de progression ont ete reinitialises."
+        }
+        if (q.contains("mon score") || q == "score" || q.contains("mes resultats")) {
+            val stats = context?.let { OfflineTutorProgressStore.load(it) }
+            return "Ton score est de " + score + " bonne(s) réponse(s) sur " + answered + " question(s)." +
+                (stats?.let { " Meilleure série : " + it.bestStreak + ". Série actuelle : " + it.currentStreak + "." } ?: "")
+        }
         if (q.contains("arrete l exercice") || q.contains("stop exercice") || q.contains("termine le quiz")) {
             session = null
             return "Exercice arrêté. Score : " + score + "/" + answered
         }
-        if (q.contains("mon score") || q == "score" || q.contains("mes resultats"))
-            return "Ton score est de " + score + " bonne(s) réponse(s) sur " + answered + " question(s)."
         if (q.contains("historique") || q.contains("mes progres") || q.contains("ma progression")) {
             val stats = context?.let { OfflineTutorProgressStore.load(it) }
                 ?: return "Historique detaille indisponible sans acces a la memoire locale."
@@ -300,13 +310,6 @@ object OfflineTutorEngine {
             else "Tes derniers resultats :\\n" + stats.history.take(10).joinToString("\\n") +
                 "\\n\\nScore general : " + stats.correct + "/" + stats.answered +
                 ". Meilleure serie : " + stats.bestStreak + "."
-        }
-        if (q in listOf("reinitialise mes resultats", "efface mes resultats", "recommence mon score")) {
-            if (context == null) return "Acces au stockage indisponible."
-            OfflineTutorProgressStore.clear(context)
-            score = 0
-            answered = 0
-            return "Tes resultats et ton historique de progression ont ete reinitialises."
         }
         if (q == "indice" || q.contains("donne un indice")) {
             val current = session ?: return "Aucun exercice en cours. Demande-moi un exercice."
