@@ -129,6 +129,8 @@ object OfflineConversationEngine {
         val text = normalize(LocalBrain.afterWake(raw) ?: raw)
         if (text.isBlank()) return null
 
+        OfflineTutorEngine.respond(text)?.let { return remember(it) }
+
         if (isGreeting(text)) return remember("Bonjour ! Je suis disponible, même hors ligne. Que souhaitez-vous apprendre ou faire ?")
         if (isThanks(text)) return remember("Avec plaisir. Je suis là pour vous aider.")
 
@@ -182,6 +184,13 @@ object OfflineConversationEngine {
         if (text == "aide hors ligne" || text == "que sais tu faire hors ligne" || text == "que peux tu faire hors ligne") {
             return remember("Hors ligne, je peux expliquer plusieurs notions de sciences, de français, de géographie, d'informatique et de mathématiques, donner des exemples et proposer quelques exercices. Ma bibliothèque est limitée aux connaissances installées dans l'application.")
         }
+
+        OfflineKnowledgeLibrary.answer(text)?.let { return remember(it) }
+
+        if (text == "quels sujets connais tu" || text == "liste les sujets hors ligne") {
+            return remember("Je connais " + OfflineKnowledgeLibrary.size() + " fiches réparties dans : " + OfflineKnowledgeLibrary.domains().joinToString(", ") + ".")
+        }
+        if (text == "aide tuteur" || text == "aide exercices") return remember(OfflineTutorEngine.help())
 
         return null
     }
