@@ -285,14 +285,17 @@ class JarvisService : Service() {
     private fun endConversationUi() { Bus.state(); if (overlayOk()) overlay?.hideLater(1200) }
 
     // ---------- Parole ----------
-    private fun speak(sp: String) {
+    private fun speak(sp: String, locale: Locale = Locale.FRANCE) {
         handler.post {
             speechQueue.clear()
             if (sp.isBlank()) { afterSpeech(); return@post }
             speechQueue.addAll(splitSpeech(sp, 2600))
             speaking = true; Bus.speaking = true; Bus.state()
-            tts?.setLanguage(Locale.FRANCE)
-            tts?.setSpeechRate(prefs.getFloat("tts_rate", 1.0f).coerceIn(0.75f, 0.90f))
+            val engine = tts
+            val languageStatus = engine?.isLanguageAvailable(locale) ?: TextToSpeech.LANG_NOT_SUPPORTED
+            val selectedLocale = if (languageStatus >= TextToSpeech.LANG_AVAILABLE) locale else Locale.FRANCE
+            engine?.setLanguage(selectedLocale)
+            engine?.setSpeechRate(prefs.getFloat("tts_rate", 1.0f).coerceIn(0.75f, if (selectedLocale.language == "bm") 0.78f else 0.90f))
             (getSystemService(Context.AUDIO_SERVICE) as AudioManager).requestAudioFocus(focusReq)
             speakNextChunk()
         }
@@ -370,8 +373,15 @@ class JarvisService : Service() {
         Bus.thinking = true; Bus.state()
         val bye = LocalBrain.isGoodbye(cmd)
         val t = tools
+        val storyRequest = StoryLibrary.request(cmd)
+        val storyLocale = if (storyRequest?.language == StoryLibrary.BAMBARA) Locale.forLanguageTag("bm-ML") else Locale.FRANCE
         val answer: String = when {
             bye -> "À bientôt."
+            storyRequest != null -> {
+                val c = client
+                if (c != null && isOnline()) c.ask(storyRequest.prompt) { st -> Bus.post(Ev.Msg(st, false, true)) }
+                else StoryLibrary.offline(storyRequest)
+            }
             t == null -> LocalBrain.HELP
             else -> OfflineConversationEngine.respondMemory(cmd, this) ?: LocalBrain.quick(cmd, t) ?: run {
                 val c = client
@@ -389,7 +399,7 @@ class JarvisService : Service() {
         var shown = answer
         for (b in blocks) shown = shown.replace(b.value, "")
         if (blocks.isNotEmpty() && shown.isBlank()) shown = "Voici le code, enregistré dans Téléchargements/Jarvis."
-        reply(shown.trim())
+        reply(shown.trim(), if (storyRequest != null) storyLocale else Locale.FRANCE)
         for ((n, b) in blocks.withIndex()) {
             val code = b.groupValues[2].trimEnd()
             val fname = "code_${System.currentTimeMillis()}" + (if (blocks.size > 1) "_${n + 1}" else "") + "." + TextClean.extFor(b.groupValues[1])
@@ -398,13 +408,13 @@ class JarvisService : Service() {
         }
     }
 
-    private fun reply(t: String) {
+    private fun reply(t: String, locale: Locale = Locale.FRANCE) {
         val p = TextClean.plain(t)
         if (p.isBlank()) { handler.post { afterSpeech() }; return }
         if (TextClean.looksMath(p)) {
             if (cardsThisTurn == 0) { cardsThisTurn++; Bus.post(Ev.Card("CALCUL", p, true)) }
         } else Bus.post(Ev.Msg(t, false))
         handler.post { overlayShow(p, false, false) }
-        speak(TextClean.speech(t))
+        speak(TextClean.speech(t), locale)
     }
 }
