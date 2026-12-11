@@ -705,14 +705,17 @@ object OfflineKnowledgeLibrary {
     fun search(query: String, limit: Int = 5): List<Entry> {
         val q = norm(query)
         if (q.isBlank() || limit <= 0) return emptyList()
-        return entries.mapNotNull { entry ->
+        val scored: List<Pair<Entry, Int>> = entries.mapNotNull { entry ->
             val title = norm(entry.title)
-            val score = (if (q.contains(title)) 8 else 0) +
-                entry.keywords.sumOf { key -> if (norm(key).length >= 3 && q.contains(norm(key))) 3 else 0 } +
-                (if (q.contains(norm(entry.domain))) 1 else 0)
-            if (score > 0) entry to score else null
-        }.sortedWith(compareByDescending<Pair<Entry, Int>> { it.second }.thenBy { it.first.title })
-            .take(limit).map { it.first }
+            val keywordScore = entry.keywords.fold(0) { total, key ->
+                total + if (norm(key).length >= 3 && q.contains(norm(key))) 3 else 0
+            }
+            val score: Int = (if (q.contains(title)) 8 else 0) +
+                keywordScore + (if (q.contains(norm(entry.domain))) 1 else 0)
+            if (score > 0) Pair(entry, score) else null
+        }
+        return scored.sortedWith(compareByDescending<Pair<Entry, Int>> { it.second }.thenBy { it.first.title })
+            .take(limit).map { pair -> pair.first }
     }
 
     fun answer(raw: String): String? {
