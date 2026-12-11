@@ -120,12 +120,11 @@ object StoryLibrary {
 
     fun request(raw: String): Request? {
         val s = normalize(raw)
-        if (!Regex("""\b(raconte|racontes|conte|histoire|histoires|fable|legende)\b""").containsMatchIn(s)) return null
-        if (!Regex("""\b(moi|nous|une|un|des|histoire|conte|fable|legende)\b""").containsMatchIn(s)) return null
+        if (!Regex("""\b(raconte|racontes|lis|lire|conte|contes|histoire|histoires|fable|legende)\b""").containsMatchIn(s)) return null
+        if (!Regex("""\b(moi|nous|une|un|des|tous|histoire|histoires|conte|contes|fable|legende)\b""").containsMatchIn(s)) return null
         val language = if (Regex("""\b(bambara|bamanankan|en bambara)\b""").containsMatchIn(s)) BAMBARA else FRENCH
         val requested = titles.firstOrNull { normalize(it).split(" ").any { word -> word.length > 4 && s.contains(word) } }
         val title = requested ?: titles.random()
-        val langName = if (language == BAMBARA) "bambara (bamanankan), en alphabet latin standard" else "français"
         val prompt = if (language == BAMBARA) {
             "Raconte un conte original complet en bambara (bamanankan), en alphabet latin standard, sur le thème « $title ». " +
             "N'écris pas en français, sauf les noms propres. Utilise un bambara naturel et grammatical, adapté à un conte oral d'Afrique de l'Ouest. " +
