@@ -384,21 +384,25 @@ class JarvisService : Service() {
         val t = tools
         val storyRequest = StoryLibrary.request(cmd)
         val storyLocale = if (storyRequest?.language == StoryLibrary.BAMBARA) Locale.forLanguageTag("bm-ML") else Locale.FRANCE
+        val onlineClient = client?.takeIf { isOnline() }
+        val localAnswer: () -> String = {
+            OfflineConversationEngine.respondMemory(cmd, this)
+                ?: (if (t != null) LocalBrain.handle(cmd, t) else null)
+                ?: OfflineConversationEngine.respond(cmd, this)
+                ?: LocalBrain.HELP
+        }
         val answer: String = when {
             bye -> "À bientôt."
-            storyRequest != null -> {
-                val c = client
-                if (c != null && isOnline()) c.ask(storyRequest.prompt) { st -> Bus.post(Ev.Msg(st, false, true)) }
-                else StoryLibrary.offline(storyRequest)
+            // Les commandes de mémoire restent locales : elles manipulent le stockage privé du téléphone.
+            OfflineConversationEngine.respondMemory(cmd, this) != null ->
+                OfflineConversationEngine.respondMemory(cmd, this)!!
+            onlineClient != null -> {
+                val prompt = storyRequest?.prompt ?: cmd
+                val result = onlineClient.ask(prompt) { st -> Bus.post(Ev.Msg(st, false, true)) }
+                if (result.startsWith("Erreur réseau")) localAnswer() else result
             }
-            t == null -> LocalBrain.HELP
-            else -> OfflineConversationEngine.respondMemory(cmd, this) ?: LocalBrain.quick(cmd, t) ?: run {
-                val c = client
-                var a = if (c != null && isOnline()) c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
-                        else LocalBrain.handle(cmd, t) ?: OfflineConversationEngine.respond(cmd, this) ?: LocalBrain.HELP
-                if (a.startsWith("Erreur réseau")) a = LocalBrain.handle(cmd, t) ?: OfflineConversationEngine.respond(cmd, this) ?: LocalBrain.HELP
-                a
-            }
+            storyRequest != null -> StoryLibrary.offline(storyRequest)
+            else -> localAnswer()
         }
         Bus.thinking = false; Bus.state()
         if (bye) handler.post { convActive = false; voiceMode = false; Bus.voiceMode = false; Bus.state() }
