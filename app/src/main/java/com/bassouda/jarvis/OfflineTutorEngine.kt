@@ -20,223 +20,223 @@ object OfflineTutorEngine {
             domain = "Mathématiques",
             prompt = "Quelle fraction représente trois parts sur quatre ?",
             expected = "3/4",
-            explanation = "Le dénominateur indique quatre parts et le numérateur les trois parts prises.")
+            explanation = "Le dénominateur indique quatre parts et le numérateur les trois parts prises."),
         Exercise(
             topic = "fractions",
             domain = "Mathématiques",
             prompt = "Simplifie 6/8.",
             expected = "3/4",
-            explanation = "On divise le numérateur et le dénominateur par 2.")
+            explanation = "On divise le numérateur et le dénominateur par 2."),
         Exercise(
             topic = "fractions",
             domain = "Mathématiques",
             prompt = "Combien font 1/2 + 1/2 ?",
             expected = "1",
-            explanation = "Deux moitiés forment une unité.")
+            explanation = "Deux moitiés forment une unité."),
         Exercise(
             topic = "pourcentages",
             domain = "Mathématiques",
             prompt = "Combien représentent 10 % de 200 ?",
             expected = "20",
-            explanation = "200 × 10/100 = 20.")
+            explanation = "200 × 10/100 = 20."),
         Exercise(
             topic = "pourcentages",
             domain = "Mathématiques",
             prompt = "Combien représentent 25 % de 80 ?",
             expected = "20",
-            explanation = "25 % est le quart : 80 ÷ 4 = 20.")
+            explanation = "25 % est le quart : 80 ÷ 4 = 20."),
         Exercise(
             topic = "équations",
             domain = "Mathématiques",
             prompt = "Résous x + 5 = 12.",
             expected = "7",
-            explanation = "On soustrait 5 aux deux membres.")
+            explanation = "On soustrait 5 aux deux membres."),
         Exercise(
             topic = "équations",
             domain = "Mathématiques",
             prompt = "Résous 3x = 21.",
             expected = "7",
-            explanation = "On divise les deux membres par 3.")
+            explanation = "On divise les deux membres par 3."),
         Exercise(
             topic = "calcul",
             domain = "Mathématiques",
             prompt = "Combien font 8 × 7 ?",
             expected = "56",
-            explanation = "Huit fois sept font cinquante-six.")
+            explanation = "Huit fois sept font cinquante-six."),
         Exercise(
             topic = "calcul",
             domain = "Mathématiques",
             prompt = "Combien font 125 + 75 ?",
             expected = "200",
-            explanation = "125 + 75 = 200.")
+            explanation = "125 + 75 = 200."),
         Exercise(
             topic = "calcul",
             domain = "Mathématiques",
             prompt = "Combien font 144 ÷ 12 ?",
             expected = "12",
-            explanation = "12 × 12 = 144.")
+            explanation = "12 × 12 = 144."),
         Exercise(
             topic = "physique",
             domain = "Physique",
             prompt = "Quelle est l'unité SI de la force ?",
             expected = "newton",
-            explanation = "La force se mesure en newtons, symbole N.")
+            explanation = "La force se mesure en newtons, symbole N."),
         Exercise(
             topic = "électricité",
             domain = "Physique",
             prompt = "Quelle relation relie U, R et I pour un conducteur ohmique ?",
             expected = "U = R × I",
-            explanation = "C'est la loi d'Ohm.")
+            explanation = "C'est la loi d'Ohm."),
         Exercise(
             topic = "électricité",
             domain = "Physique",
             prompt = "Quel instrument mesure l'intensité ?",
             expected = "ampèremètre",
-            explanation = "L'ampèremètre se branche en série dans un circuit simple.")
+            explanation = "L'ampèremètre se branche en série dans un circuit simple."),
         Exercise(
             topic = "électricité",
             domain = "Physique",
             prompt = "Quel instrument mesure une tension ?",
             expected = "voltmètre",
-            explanation = "Le voltmètre se branche en dérivation.")
+            explanation = "Le voltmètre se branche en dérivation."),
         Exercise(
             topic = "puissance",
             domain = "Physique",
             prompt = "Quelle est l'unité SI de puissance ?",
             expected = "watt",
-            explanation = "Le watt correspond à un joule par seconde.")
+            explanation = "Le watt correspond à un joule par seconde."),
         Exercise(
             topic = "chimie",
             domain = "Chimie",
             prompt = "Quel est le symbole de l'oxygène ?",
             expected = "O",
-            explanation = "Le symbole chimique de l'oxygène est O.")
+            explanation = "Le symbole chimique de l'oxygène est O."),
         Exercise(
             topic = "chimie",
             domain = "Chimie",
             prompt = "Combien d'atomes d'hydrogène contient H2O ?",
             expected = "2",
-            explanation = "Le chiffre 2 après H indique deux atomes.")
+            explanation = "Le chiffre 2 après H indique deux atomes."),
         Exercise(
             topic = "pH",
             domain = "Chimie",
             prompt = "Une solution de pH 3 est-elle acide, neutre ou basique ?",
             expected = "acide",
-            explanation = "Un pH inférieur à 7 est acide dans les conditions usuelles.")
+            explanation = "Un pH inférieur à 7 est acide dans les conditions usuelles."),
         Exercise(
             topic = "photosynthèse",
             domain = "SVT",
             prompt = "Quel gaz les plantes absorbent-elles pour la photosynthèse ?",
             expected = "dioxyde de carbone",
-            explanation = "La plante utilise le dioxyde de carbone et l'eau grâce à la lumière.")
+            explanation = "La plante utilise le dioxyde de carbone et l'eau grâce à la lumière."),
         Exercise(
             topic = "corps humain",
             domain = "SVT",
             prompt = "Quel organe propulse le sang ?",
             expected = "cœur",
-            explanation = "Le cœur pompe le sang dans les vaisseaux.")
+            explanation = "Le cœur pompe le sang dans les vaisseaux."),
         Exercise(
             topic = "cellule",
             domain = "SVT",
             prompt = "Comment appelle-t-on l'unité de base du vivant ?",
             expected = "cellule",
-            explanation = "La cellule est l'unité structurale et fonctionnelle du vivant.")
+            explanation = "La cellule est l'unité structurale et fonctionnelle du vivant."),
         Exercise(
             topic = "respiration",
             domain = "SVT",
             prompt = "Quel système permet les échanges gazeux avec l'air ?",
             expected = "système respiratoire",
-            explanation = "Les poumons participent aux échanges gazeux.")
+            explanation = "Les poumons participent aux échanges gazeux."),
         Exercise(
             topic = "grammaire",
             domain = "Français",
             prompt = "Dans « Le petit garçon court », quel est le verbe ?",
             expected = "court",
-            explanation = "Le verbe exprime l'action du sujet.")
+            explanation = "Le verbe exprime l'action du sujet."),
         Exercise(
             topic = "grammaire",
             domain = "Français",
             prompt = "Dans « une grande maison », quel mot est l'adjectif ?",
             expected = "grande",
-            explanation = "L'adjectif précise le nom maison.")
+            explanation = "L'adjectif précise le nom maison."),
         Exercise(
             topic = "orthographe",
             domain = "Français",
             prompt = "Quel est le pluriel de cheval ?",
             expected = "chevaux",
-            explanation = "Le pluriel de cheval est chevaux.")
+            explanation = "Le pluriel de cheval est chevaux."),
         Exercise(
             topic = "grammaire",
             domain = "Français",
             prompt = "Dans « Awa mange une mangue », quel groupe est COD ?",
             expected = "une mangue",
-            explanation = "On demande : Awa mange quoi ?")
+            explanation = "On demande : Awa mange quoi ?"),
         Exercise(
             topic = "géographie",
             domain = "Géographie",
             prompt = "Quelle ligne sépare la Terre en hémisphère Nord et Sud ?",
             expected = "équateur",
-            explanation = "L'équateur correspond à la latitude zéro.")
+            explanation = "L'équateur correspond à la latitude zéro."),
         Exercise(
             topic = "météo",
             domain = "Géographie",
             prompt = "Quel instrument mesure la température ?",
             expected = "thermomètre",
-            explanation = "Le thermomètre mesure la température.")
+            explanation = "Le thermomètre mesure la température."),
         Exercise(
             topic = "environnement",
             domain = "Géographie",
             prompt = "Comment appelle-t-on l'usure et le déplacement des matériaux du sol ?",
             expected = "érosion",
-            explanation = "L'eau et le vent peuvent provoquer l'érosion.")
+            explanation = "L'eau et le vent peuvent provoquer l'érosion."),
         Exercise(
             topic = "institutions",
             domain = "Éducation civique",
             prompt = "Quel document fixe les règles fondamentales d'un État ?",
             expected = "constitution",
-            explanation = "La constitution organise les pouvoirs publics.")
+            explanation = "La constitution organise les pouvoirs publics."),
         Exercise(
             topic = "informatique",
             domain = "Informatique",
             prompt = "Que signifie CPU ?",
             expected = "unité centrale de traitement",
-            explanation = "CPU signifie Central Processing Unit, le processeur.")
+            explanation = "CPU signifie Central Processing Unit, le processeur."),
         Exercise(
             topic = "système",
             domain = "Informatique",
             prompt = "Quel est le rôle d'un système d'exploitation ?",
             expected = "gérer les ressources de l'appareil",
-            explanation = "Il gère matériel, fichiers, mémoire et applications.")
+            explanation = "Il gère matériel, fichiers, mémoire et applications."),
         Exercise(
             topic = "programmation",
             domain = "Informatique",
             prompt = "Que représente une boucle en programmation ?",
             expected = "répétition d'instructions",
-            explanation = "Une boucle répète un bloc selon une condition.")
+            explanation = "Une boucle répète un bloc selon une condition."),
         Exercise(
             topic = "économie",
             domain = "Économie",
             prompt = "Comment appelle-t-on la hausse générale et durable des prix ?",
             expected = "inflation",
-            explanation = "L'inflation mesure la hausse générale du niveau des prix.")
+            explanation = "L'inflation mesure la hausse générale du niveau des prix."),
         Exercise(
             topic = "économie",
             domain = "Économie",
             prompt = "Comment appelle-t-on la part du revenu non dépensée immédiatement ?",
             expected = "épargne",
-            explanation = "L'épargne peut financer un projet ou un imprévu.")
+            explanation = "L'épargne peut financer un projet ou un imprévu."),
         Exercise(
             topic = "méthode",
             domain = "Méthodologie",
             prompt = "Quelle est la première étape pour résoudre un problème ?",
             expected = "comprendre l'énoncé",
-            explanation = "Il faut identifier les données et la question.")
+            explanation = "Il faut identifier les données et la question."),
         Exercise(
             topic = "méthode",
             domain = "Méthodologie",
             prompt = "Après un calcul, que faut-il faire ?",
             expected = "vérifier le résultat",
-            explanation = "On contrôle la cohérence ou on remplace l'inconnue.")
+            explanation = "On contrôle la cohérence ou on remplace l'inconnue."),
         Exercise(
             topic = "méthode",
             domain = "Méthodologie",
