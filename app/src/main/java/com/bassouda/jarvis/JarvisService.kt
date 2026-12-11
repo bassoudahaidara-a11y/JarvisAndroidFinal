@@ -294,6 +294,9 @@ class JarvisService : Service() {
             val engine = tts
             val languageStatus = engine?.isLanguageAvailable(locale) ?: TextToSpeech.LANG_NOT_SUPPORTED
             val selectedLocale = if (languageStatus >= TextToSpeech.LANG_AVAILABLE) locale else Locale.FRANCE
+            if (locale.language == "bm" && selectedLocale.language != "bm") {
+                Bus.post(Ev.Msg("La voix bambara n'est pas installée ou prise en charge par le moteur vocal de ce téléphone. Jarvis utilisera provisoirement la voix française.", false))
+            }
             engine?.setLanguage(selectedLocale)
             engine?.setSpeechRate(prefs.getFloat("tts_rate", 1.0f).coerceIn(0.75f, if (selectedLocale.language == "bm") 0.78f else 0.90f))
             (getSystemService(Context.AUDIO_SERVICE) as AudioManager).requestAudioFocus(focusReq)
@@ -313,11 +316,18 @@ class JarvisService : Service() {
                 chunks += text.substring(start).trim()
                 break
             }
-            val sentenceEnd = text.lastIndexOfAny(charArrayOf('.', '!', '?', ';', ':', '\\n'), endLimit - 1)
+            val sentenceEnd = text.lastIndexOfAny(charArrayOf('.', '!', '?', ';', ':', '\n'), endLimit - 1)
                 .takeIf { it >= start + limit / 2 }
-            val boundary = sentenceEnd ?: text.lastIndexOf(' ', endLimit).takeIf { it > start } ?: endLimit
-            chunks += text.substring(start, boundary + if (sentenceEnd != null) 1 else 0).trim()
-            start = (boundary + 1).coerceAtLeast(start + 1)
+            val wordBoundary = text.lastIndexOf(' ', endLimit).takeIf { it > start }
+            val boundary = sentenceEnd ?: wordBoundary
+            if (boundary != null) {
+                chunks += text.substring(start, boundary + if (sentenceEnd != null) 1 else 0).trim()
+                start = boundary + 1
+            } else {
+                chunks += text.substring(start, endLimit).trim()
+                start = endLimit
+            }
+            start = start.coerceAtLeast(start + 0)
             while (start < text.length && text[start].isWhitespace()) start++
         }
         return chunks.filter { it.isNotBlank() }
