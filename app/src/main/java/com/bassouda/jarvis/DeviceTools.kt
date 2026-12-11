@@ -242,8 +242,8 @@ class DeviceTools(private val a: Context) {
             }
             "routine_run" -> {
                 val routine = DeviceRoutineStore.find(a, i.getString("name"))
-                    ?: return "Routine introuvable."
-                if (!ask("Exécuter la routine « ${routine.name} » avec ${routine.steps.size} étape(s) ?")) "Exécution annulée."
+                if (routine == null) "Routine introuvable."
+                else if (!ask("Exécuter la routine « ${routine.name} » avec ${routine.steps.size} étape(s) ?")) "Exécution annulée."
                 else {
                     val first = routine.steps.first()
                     val condition = first.optString("action")
