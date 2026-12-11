@@ -13,6 +13,7 @@ object DeviceRoutineStore {
         "open_app", "open_settings", "set_volume", "adjust_volume",
         "set_brightness", "adjust_brightness", "set_ringer", "flashlight"
     )
+    private val conditions = setOf("if_battery_below", "if_charging")
 
     @Synchronized
     fun list(context: Context): List<Routine> {
@@ -36,8 +37,30 @@ object DeviceRoutineStore {
         for (i in 0 until steps.length()) {
             val step = steps.optJSONObject(i) ?: return "Étape ${i + 1} invalide."
             val action = step.optString("action")
-            if (action !in allowed) return "Action non autorisée dans une routine : $action."
+            if (action in conditions && i != 0) return "Une condition doit être placée au début de la routine."
+            if (action !in allowed && action !in conditions) return "Action non autorisée dans une routine : $action."
             val args = step.optJSONObject("args") ?: JSONObject()
+            when (action) {
+                "if_battery_below" -> {
+                    val percent = args.optInt("percent", -1)
+                    if (percent !in 1..99) return "Le seuil de batterie doit être compris entre 1 et 99."
+                }
+                "if_charging" -> Unit
+                "set_volume", "set_brightness" -> {
+                    val percent = args.optInt("percent", -1)
+                    if (percent !in 0..100) return "Le pourcentage doit être compris entre 0 et 100."
+                }
+                "adjust_brightness" -> {
+                    if (args.optInt("delta", 0) !in -100..100) return "Variation de luminosité invalide."
+                }
+                "set_ringer" -> {
+                    if (args.optString("mode") !in setOf("normal", "silent", "vibrate")) return "Mode de sonnerie invalide."
+                }
+                "flashlight" -> {
+                    if (!args.has("on")) return "Précise si la lampe doit être allumée ou éteinte."
+                }
+                "open_app" -> if (args.optString("name").isBlank()) return "Nom d'application manquant."
+            }
             safeSteps.put(JSONObject().put("action", action).put("args", args))
         }
         val routines = list(context).filterNot { it.name.equals(clean, true) }
