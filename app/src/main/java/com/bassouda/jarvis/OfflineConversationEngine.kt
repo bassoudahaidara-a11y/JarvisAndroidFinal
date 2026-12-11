@@ -158,6 +158,7 @@ object OfflineConversationEngine {
                 lastLesson = lesson
                 return remember(explain(lesson, false))
             }
+            OfflineKnowledgeLibrary.answer(text)?.let { return remember(it) }
             return null
         }
 
