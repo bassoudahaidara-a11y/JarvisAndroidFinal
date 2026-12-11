@@ -332,8 +332,8 @@ class JarvisService : Service() {
             else -> LocalBrain.quick(cmd, t) ?: run {
                 val c = client
                 var a = if (c != null && isOnline()) c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
-                        else LocalBrain.handle(cmd, t) ?: LocalBrain.HELP
-                if (a.startsWith("Erreur réseau")) a = LocalBrain.handle(cmd, t) ?: LocalBrain.HELP
+                        else LocalBrain.handle(cmd, t) ?: OfflineConversationEngine.respond(cmd) ?: LocalBrain.HELP
+                if (a.startsWith("Erreur réseau")) a = LocalBrain.handle(cmd, t) ?: OfflineConversationEngine.respond(cmd) ?: LocalBrain.HELP
                 a
             }
         }
