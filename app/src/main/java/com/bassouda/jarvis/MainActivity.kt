@@ -389,7 +389,7 @@ class MainActivity : Activity() {
             Bus.thinking -> "● JE RÉFLÉCHIS…"
             Bus.speaking -> "● JARVIS PARLE"
             on -> "● EN LIGNE · GROQ"
-            else -> "● HORS LIGNE · COMMANDES DU TÉLÉPHONE"
+            else -> "● HORS LIGNE · MODE LOCAL"
         }
         val l2 = when {
             Bus.voiceMode -> "MODE VOCAL · parlez sans dire Jarvis (touchez le cœur pour arrêter)"
