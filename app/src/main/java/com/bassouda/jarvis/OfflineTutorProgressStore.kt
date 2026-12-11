@@ -79,6 +79,13 @@ object OfflineTutorProgressStore {
     }
 
     @Synchronized
+    fun weakestTopic(context: Context): String? {
+        val stats = load(context).topicStats
+        return stats.entries.filter { it.value.second >= 2 }
+            .minByOrNull { it.value.first.toDouble() / maxOf(1, it.value.second) }?.key
+    }
+
+    @Synchronized
     fun topicSummary(context: Context): List<String> {
         val stats = load(context)
         return stats.topicStats.entries.sortedBy {
