@@ -385,17 +385,16 @@ class JarvisService : Service() {
         val storyRequest = StoryLibrary.request(cmd)
         val storyLocale = if (storyRequest?.language == StoryLibrary.BAMBARA) Locale.forLanguageTag("bm-ML") else Locale.FRANCE
         val onlineClient = client?.takeIf { isOnline() }
+        val memoryAnswer = OfflineConversationEngine.respondMemory(cmd, this)
         val localAnswer: () -> String = {
-            OfflineConversationEngine.respondMemory(cmd, this)
-                ?: (if (t != null) LocalBrain.handle(cmd, t) else null)
+            (if (t != null) LocalBrain.handle(cmd, t) else null)
                 ?: OfflineConversationEngine.respond(cmd, this)
                 ?: LocalBrain.HELP
         }
         val answer: String = when {
             bye -> "À bientôt."
             // Les commandes de mémoire restent locales : elles manipulent le stockage privé du téléphone.
-            OfflineConversationEngine.respondMemory(cmd, this) != null ->
-                OfflineConversationEngine.respondMemory(cmd, this)!!
+            memoryAnswer != null -> memoryAnswer
             onlineClient != null -> {
                 val prompt = storyRequest?.prompt ?: cmd
                 val result = onlineClient.ask(prompt) { st -> Bus.post(Ev.Msg(st, false, true)) }
