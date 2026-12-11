@@ -208,7 +208,11 @@ class DeviceTools(private val a: Context) {
                 if (routines.isEmpty()) "Aucune routine enregistrée."
                 else routines.joinToString("\n") { routine -> routine.name + " : " + routine.steps.size + " étape(s)" }
             }
-            "routine_delete" -> if (DeviceRoutineStore.delete(a, i.getString("name"))) "Routine supprimée." else "Routine introuvable."
+            "routine_delete" -> {
+                val name = i.getString("name")
+                if (!ask("Supprimer la routine « $name » ?")) "Suppression annulée."
+                else if (DeviceRoutineStore.delete(a, name)) "Routine supprimée." else "Routine introuvable."
+            }
             "routine_run" -> {
                 val routine = DeviceRoutineStore.find(a, i.getString("name"))
                     ?: return "Routine introuvable."
