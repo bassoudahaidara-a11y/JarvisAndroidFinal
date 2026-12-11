@@ -336,7 +336,18 @@ object OfflineTutorEngine {
         }
         if (q.contains("un autre exercice") || q.contains("question suivante")) return start(session?.exercise?.topic)
         if (q.contains("interroge moi") || q.contains("fais moi un exercice") || q.contains("donne moi un exercice") || q.contains("commence un quiz") || q.startsWith("exercice de ") || q.startsWith("exercice en ")) {
-            val topic = bank.firstOrNull { q.contains(norm(it.topic)) || q.contains(norm(it.domain)) }?.topic
+            val alias = when {
+                q.contains("math") || q.contains("calcul") || q.contains("fraction") -> "Mathématiques"
+                q.contains("svt") || q.contains("biologie") || q.contains("vivant") -> "SVT"
+                q.contains("physique") || q.contains("electricite") -> "Physique"
+                q.contains("chimie") || q.contains("atome") -> "Chimie"
+                q.contains("francais") || q.contains("grammaire") || q.contains("orthographe") -> "Français"
+                q.contains("geo") || q.contains("climat") -> "Géographie"
+                q.contains("informatique") || q.contains("programmation") || q.contains("ordinateur") -> "Informatique"
+                q.contains("economie") -> "Économie"
+                else -> null
+            }
+            val topic = alias ?: bank.firstOrNull { q.contains(norm(it.topic)) || q.contains(norm(it.domain)) }?.topic
             return start(topic)
         }
         val current = session ?: return null
