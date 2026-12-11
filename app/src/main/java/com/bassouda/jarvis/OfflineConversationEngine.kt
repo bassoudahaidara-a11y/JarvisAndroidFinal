@@ -200,6 +200,14 @@ object OfflineConversationEngine {
     }
 
 
+    /** Traite les commandes mémoire avant l'appel éventuel au service en ligne. */
+    @Synchronized
+    fun respondMemory(raw: String, context: Context): String? {
+        val text = normalize(LocalBrain.afterWake(raw) ?: raw)
+        if (text.isBlank()) return null
+        return memoryResponse(text, context)?.let { remember(it) }
+    }
+
     /** Commandes explicites de gestion de la mémoire personnelle locale. */
     private fun memoryResponse(text: String, context: Context): String? {
         val save = Regex("^(?:souviens toi que|retiens que|memorise que|garde en memoire que|note dans ta memoire que)\\s+(.+)$").find(text)
