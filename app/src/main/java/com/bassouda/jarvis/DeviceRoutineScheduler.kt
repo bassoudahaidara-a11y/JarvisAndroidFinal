@@ -2,6 +2,10 @@ package com.bassouda.jarvis
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -14,6 +18,7 @@ import org.json.JSONObject
 object DeviceRoutineScheduler {
     private const val KEY = "jarvis_scheduled_routines_v1"
     private const val ACTION_RUN = "com.bassouda.jarvis.RUN_SCHEDULED_ROUTINE"
+    private const val HISTORY_KEY = "jarvis_routine_execution_history_v1"
     private const val MAX_DELAY_MINUTES = 7 * 24 * 60
     private val scheduledActions = setOf("set_volume", "adjust_volume", "flashlight")
 
@@ -93,6 +98,35 @@ object DeviceRoutineScheduler {
     }
 
     @Synchronized
+    fun recordExecution(context: Context, routineName: String, result: String) {
+        val raw = Store.get(context).getString(HISTORY_KEY, null)
+        val history = try { JSONArray(raw ?: "[]") } catch (_: Exception) { JSONArray() }
+        val item = JSONObject()
+            .put("name", routineName)
+            .put("result", result.take(700))
+            .put("at", System.currentTimeMillis())
+        val next = JSONArray().put(item)
+        for (i in 0 until minOf(history.length(), 49)) {
+            history.optJSONObject(i)?.let { next.put(it) }
+        }
+        Store.get(context).edit().putString(HISTORY_KEY, next.toString()).apply()
+    }
+
+    fun history(context: Context): List<String> {
+        val raw = Store.get(context).getString(HISTORY_KEY, null) ?: return emptyList()
+        val array = try { JSONArray(raw) } catch (_: Exception) { return emptyList() }
+        return (0 until array.length()).mapNotNull { i ->
+            val item = array.optJSONObject(i) ?: return@mapNotNull null
+            val name = item.optString("name")
+            val result = item.optString("result")
+            val at = item.optLong("at", 0L)
+            if (name.isBlank() || at <= 0L) null
+            else java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault())
+                .format(java.util.Date(at)) + " — $name : $result"
+        }
+    }
+
+    @Synchronized
     private fun save(context: Context, entries: List<Entry>) {
         val out = JSONArray()
         entries.forEach { out.put(JSONObject().put("id", it.id).put("name", it.routineName).put("at", it.triggerAt).put("boot", it.bootCount)) }
@@ -118,15 +152,70 @@ class ScheduledRoutineReceiver : BroadcastReceiver() {
         val id = intent?.getIntExtra("schedule_id", -1) ?: return
         if (id < 0) return
         val name = DeviceRoutineScheduler.consume(context, id) ?: return
-        val routine = DeviceRoutineStore.find(context, name) ?: return
-        val tools = DeviceTools(context.applicationContext)
-        for (step in routine.steps) {
-            val action = step.optString("action")
-            if (action !in setOf("set_volume", "adjust_volume", "flashlight")) break
-            val args = step.optJSONObject("args") ?: JSONObject()
-            val result = tools.run(action, args)
-            if (result.startsWith("Échec", true) || result.startsWith("Erreur", true) ||
-                result.startsWith("Autorisation", true)) break
+        val routine = DeviceRoutineStore.find(context, name)
+        if (routine == null) {
+            DeviceRoutineScheduler.recordExecution(context, name, "Échec : routine supprimée ou introuvable.")
+            notifyResult(context, name, "Échec : routine introuvable.")
+            return
         }
+        val tools = DeviceTools(context.applicationContext)
+        val results = mutableListOf<String>()
+        try {
+            for (step in routine.steps) {
+                val action = step.optString("action")
+                if (action !in setOf("set_volume", "adjust_volume", "flashlight")) {
+                    results += "Action non autorisée : $action"
+                    break
+                }
+                val args = step.optJSONObject("args") ?: JSONObject()
+                val result = tools.run(action, args)
+                results += "$action : $result"
+                if (result.startsWith("Échec", true) || result.startsWith("Erreur", true) ||
+                    result.startsWith("Autorisation", true)) break
+            }
+        } catch (e: Exception) {
+            results += "Erreur : ${e.message ?: "inconnue"}"
+        }
+        val summary = results.joinToString(" ; ").ifBlank { "Aucune action exécutée." }
+        DeviceRoutineScheduler.recordExecution(context, name, summary)
+        notifyResult(context, name, summary)
+    }
+
+    private fun notifyResult(context: Context, name: String, result: String) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channelId = "jarvis_routine_results"
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "Résultats des routines", NotificationManager.IMPORTANCE_DEFAULT)
+            )
+        }
+        val openApp = PendingIntent.getActivity(
+            context, 9201,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = if (android.os.Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(context, channelId)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("Jarvis — Routine terminée")
+                .setContentText("$name : $result".take(180))
+                .setStyle(Notification.BigTextStyle().bigText("$name : $result"))
+                .setAutoCancel(true)
+                .setContentIntent(openApp)
+                .build()
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(context)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("Jarvis — Routine terminée")
+                .setContentText("$name : $result".take(180))
+                .setAutoCancel(true)
+                .setContentIntent(openApp)
+                .build()
+        }
+        manager.notify(9201, notification)
     }
 }
