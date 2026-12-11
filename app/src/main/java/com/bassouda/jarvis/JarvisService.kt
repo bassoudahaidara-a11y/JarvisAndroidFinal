@@ -327,7 +327,6 @@ class JarvisService : Service() {
                 chunks += text.substring(start, endLimit).trim()
                 start = endLimit
             }
-            start = start.coerceAtLeast(start + 0)
             while (start < text.length && text[start].isWhitespace()) start++
         }
         return chunks.filter { it.isNotBlank() }
