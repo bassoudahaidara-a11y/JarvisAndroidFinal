@@ -226,7 +226,8 @@ class DeviceTools(private val a: Context) {
                         it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 /
                             it.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
                     } ?: -1
-                    val charging = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) in
+                    val chargingStatus = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                    val charging = chargingStatus in
                         listOf(BatteryManager.BATTERY_STATUS_CHARGING, BatteryManager.BATTERY_STATUS_FULL)
                     val conditionOk = when (condition) {
                         "if_battery_below" -> batteryLevel >= 0 && batteryLevel < conditionArgs.optInt("percent", 0)
