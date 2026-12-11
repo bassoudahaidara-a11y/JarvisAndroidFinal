@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.provider.Settings
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -16,7 +17,7 @@ object DeviceRoutineScheduler {
     private const val MAX_DELAY_MINUTES = 7 * 24 * 60
     private val scheduledActions = setOf("set_volume", "adjust_volume", "flashlight")
 
-    data class Entry(val id: Int, val routineName: String, val triggerAt: Long)
+    data class Entry(val id: Int, val routineName: String, val triggerAt: Long, val bootCount: Int)
 
     @Synchronized
     fun list(context: Context): List<Entry> {
@@ -27,7 +28,11 @@ object DeviceRoutineScheduler {
             val id = o.optInt("id", -1)
             val name = o.optString("name").trim()
             val at = o.optLong("at", 0L)
-            if (id < 0 || name.isBlank() || at <= 0L) null else Entry(id, name, at)
+            val boot = o.optInt("boot", -1)
+            if (id < 0 || name.isBlank() || at <= 0L || boot != bootCount(context)) null
+            else Entry(id, name, at, boot)
+        }.also { valid ->
+            if (valid.size != array.length()) save(context, valid)
         }
     }
 
@@ -44,14 +49,16 @@ object DeviceRoutineScheduler {
         }
         val entries = list(context)
         if (entries.size >= 20) return "Limite de 20 programmations atteinte."
-        val id = (System.currentTimeMillis() and 0x7fffffff).toInt()
+        val id = ((System.currentTimeMillis() xor SystemClock.elapsedRealtime()) and 0x7fffffff).toInt()
         val triggerAt = SystemClock.elapsedRealtime() + delayMinutes * 60_000L
+        val boot = bootCount(context)
+        if (boot < 0) return "Android ne permet pas de vérifier le numéro de démarrage. Programmation indisponible."
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pending = pendingIntent(context, id)
         manager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending)
         val out = JSONArray()
-        (entries + Entry(id, routine.name, triggerAt)).forEach {
-            out.put(JSONObject().put("id", it.id).put("name", it.routineName).put("at", it.triggerAt))
+        (entries + Entry(id, routine.name, triggerAt, boot)).forEach {
+            out.put(JSONObject().put("id", it.id).put("name", it.routineName).put("at", it.triggerAt).put("boot", it.bootCount))
         }
         Store.get(context).edit().putString(KEY, out.toString()).apply()
         return "Routine « ${routine.name} » programmée dans ${delayMinutes} minute(s). Cette programmation ponctuelle sera annulée si le téléphone redémarre."
@@ -77,9 +84,13 @@ object DeviceRoutineScheduler {
     @Synchronized
     private fun save(context: Context, entries: List<Entry>) {
         val out = JSONArray()
-        entries.forEach { out.put(JSONObject().put("id", it.id).put("name", it.routineName).put("at", it.triggerAt)) }
+        entries.forEach { out.put(JSONObject().put("id", it.id).put("name", it.routineName).put("at", it.triggerAt).put("boot", it.bootCount)) }
         Store.get(context).edit().putString(KEY, out.toString()).apply()
     }
+
+    private fun bootCount(context: Context): Int = try {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+    } catch (_: Exception) { -1 }
 
     private fun pendingIntent(context: Context, id: Int): PendingIntent {
         val intent = Intent(context, ScheduledRoutineReceiver::class.java)
