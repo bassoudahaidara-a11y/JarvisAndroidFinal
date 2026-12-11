@@ -329,7 +329,7 @@ class JarvisService : Service() {
         val answer: String = when {
             bye -> "À bientôt."
             t == null -> LocalBrain.HELP
-            else -> LocalBrain.quick(cmd, t) ?: OfflineConversationEngine.respondMemory(cmd, this) ?: run {
+            else -> OfflineConversationEngine.respondMemory(cmd, this) ?: LocalBrain.quick(cmd, t) ?: run {
                 val c = client
                 var a = if (c != null && isOnline()) c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
                         else LocalBrain.handle(cmd, t) ?: OfflineConversationEngine.respond(cmd, this) ?: LocalBrain.HELP
