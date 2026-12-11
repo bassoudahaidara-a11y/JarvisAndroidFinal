@@ -202,6 +202,27 @@ class DeviceTools(private val a: Context) {
             "scroll" -> svc { if (it.scroll(i.optString("direction", "down") == "down")) "OK" else "Rien à défiler" }
             "press" -> svc { if (it.global(i.getString("button"))) "OK" else "Bouton inconnu" }
             "wait" -> { Thread.sleep(i.optLong("ms", 1000).coerceIn(200, 5000)); "OK" }
+            "routine_save" -> DeviceRoutineStore.save(a, i.getString("name"), i.getJSONArray("steps"))
+            "routine_list" -> {
+                val routines = DeviceRoutineStore.list(a)
+                if (routines.isEmpty()) "Aucune routine enregistrée."
+                else routines.joinToString("\n") { routine -> routine.name + " : " + routine.steps.size + " étape(s)" }
+            }
+            "routine_delete" -> if (DeviceRoutineStore.delete(a, i.getString("name"))) "Routine supprimée." else "Routine introuvable."
+            "routine_run" -> {
+                val routine = DeviceRoutineStore.find(a, i.getString("name"))
+                    ?: return "Routine introuvable."
+                if (!ask("Exécuter la routine « ${routine.name} » avec ${routine.steps.size} action(s) ?")) "Exécution annulée."
+                else {
+                    val results = routine.steps.mapIndexed { index, step ->
+                        val action = step.optString("action")
+                        val args = step.optJSONObject("args") ?: JSONObject()
+                        val result = run(action, args)
+                        "${index + 1}. $action : $result"
+                    }
+                    results.joinToString("\n")
+                }
+            }
             else -> "Outil inconnu : $name"
         }
     } catch (e: SecurityException) { "Autorisation Android refusée pour cette action."
@@ -635,6 +656,10 @@ class DeviceTools(private val a: Context) {
             put(t("scroll", "Fait défiler.", mapOf("direction" to "down ou up"), emptyList()))
             put(t("press", "Bouton système.", mapOf("button" to "back, home, recents, notifications, quick_settings, lock, screenshot, power")))
             put(t("wait", "Attend un instant.", mapOf("ms" to "int:Millisecondes"), emptyList()))
+            put(t("routine_save", "Enregistre une routine locale de 1 à 8 actions non destructives.", mapOf("name" to "Nom de routine", "steps" to "Étapes : action + args")))
+            put(t("routine_list", "Liste les routines enregistrées sur cet appareil."))
+            put(t("routine_run", "Exécute une routine enregistrée après confirmation explicite.", mapOf("name" to "Nom de routine")))
+            put(t("routine_delete", "Supprime une routine enregistrée.", mapOf("name" to "Nom de routine")))
         }
     }
 }
