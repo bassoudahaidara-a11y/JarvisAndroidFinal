@@ -326,6 +326,7 @@ object LocalBrain {
                 return run("search_files", "query" to clean(q), "kind" to kind)
             }
         }
+        if (has("historique des routines", "historique routine", "dernieres routines executees")) return run("routine_history")
         if (has("mes routines programmees", "mes programmations", "routines programmees")) return run("routine_schedules")
         Regex("""^(?:programme|planifie) la routine (.+) dans (\d{1,5}) minutes?$""").find(s)?.let {
             return run("routine_schedule", "name" to it.groupValues[1].trim(), "delay_minutes" to it.groupValues[2].toInt())
