@@ -153,7 +153,7 @@ object StoryLibrary {
             "Il était une fois, au bord d'une vaste savane du Mali, un village entouré de champs de mil, de petits sentiers rouges et de grands baobabs. " +
             "Dans ce village vivait un jeune personnage connu pour sa curiosité. Chaque soir, il s'asseyait près des anciens pour écouter leurs récits. " +
             "Mais il avait une faiblesse : il voulait toujours obtenir une réponse immédiatement, sans prendre le temps d'observer ni d'écouter. " +
-            "Un soir, le plus âgé des habitants lui parla d'un mystère lié à ${request.title.lowercase()}. « Si tu veux comprendre, lui dit-il, tu devras regarder avec tes yeux, réfléchir avec ton esprit et aider avec ton cœur. »\n\n" +
+            "Un soir, le plus âgé des habitants lui parla d'un mystère lié à ${request.title.lowercase()}. « Si tu veux comprendre, lui dit-il, tu devras regarder avec tes yeux, réfléchir avec ton esprit et aider avec ton cœur. » Le jeune demanda : « Mais où vais-je trouver ce mystère ? »\n\n" +
             "Dès l'aube, le jeune personnage se mit en route. Il traversa les champs encore couverts de rosée, salua les cultivateurs et suivit les traces qui conduisaient vers la rivière. " +
             "En chemin, il rencontra une vieille femme qui cherchait son panier. Au lieu de passer sans s'arrêter, il l'aida à fouiller les herbes hautes. " +
             "Ils cherchèrent longtemps, interrogèrent un berger et examinèrent le bord du chemin. Finalement, le panier fut retrouvé près d'un arbre. " +
@@ -161,7 +161,7 @@ object StoryLibrary {
             "Plus loin, un bruit étrange retentit. Le jeune personnage découvrit un animal inquiet, incapable de rejoindre les siens parce qu'un passage était bloqué. " +
             "Il essaya d'abord seul, poussa, tira et se fatigua. Rien ne bougea. Il se rappela alors les paroles de l'ancien. " +
             "Il retourna au village chercher de l'aide. Plusieurs habitants vinrent avec des outils et des cordes. Ensemble, ils dégagèrent le passage. " +
-            "L'animal retrouva sa famille, et tous comprirent qu'une difficulté paraît immense lorsqu'on l'affronte seul, mais devient plus légère lorsqu'on s'entraide.\n\n" +
+            "« Nous avons réussi ! » s'exclama un villageois. L'animal retrouva sa famille, et tous comprirent qu'une difficulté paraît immense lorsqu'on l'affronte seul, mais devient plus légère lorsqu'on s'entraide.\n\n" +
             "Quand le soleil commença à descendre, le jeune personnage arriva enfin au lieu qu'il cherchait. Il comprit que le mystère n'était pas un trésor caché dans la terre. " +
             "Le véritable trésor était le chemin lui-même : chaque rencontre lui avait appris la patience, l'écoute et le courage. " +
             "Il rentra au village et raconta toute son aventure aux anciens. Ceux-ci l'écoutèrent sans l'interrompre. " +
