@@ -47,7 +47,7 @@ object OfflineTutorProgressStore {
             history = history
         )
         val array = JSONArray()
-        updated.history.forEach(array::put)
+        updated.history.forEach { array.put(it) }
         Store.get(context).edit().putString(KEY, JSONObject().apply {
             put("correct", updated.correct)
             put("answered", updated.answered)
