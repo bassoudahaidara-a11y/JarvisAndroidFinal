@@ -222,7 +222,7 @@ class DeviceTools(private val a: Context) {
             "routine_schedules" -> {
                 val entries = DeviceRoutineScheduler.list(a)
                 if (entries.isEmpty()) "Aucune routine programmée."
-                else entries.joinToString("\\n") { entry ->
+                else entries.joinToString("\n") { entry ->
                     val remaining = ((entry.triggerAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L) / 60000L)
                     "ID ${entry.id} — ${entry.routineName} — dans environ ${remaining} min"
                 }
