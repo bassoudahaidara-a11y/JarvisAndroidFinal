@@ -28,6 +28,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
+import java.util.ArrayDeque
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -64,6 +65,7 @@ class JarvisService : Service() {
     private var convActive = false
     private var misses = 0
     private var speaking = false
+    private val speechQueue = ArrayDeque<String>()
     private var awaitingConfirm = false
     private var confirmCb: ((Boolean) -> Unit)? = null
     private var cardsThisTurn = 0
@@ -92,8 +94,8 @@ class JarvisService : Service() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) { handler.post { speaking = true; stt?.cancel() } }
-                    override fun onDone(id: String?) { handler.post { speaking = false; afterSpeech() } }
-                    @Deprecated("API") override fun onError(id: String?) { handler.post { speaking = false; afterSpeech() } }
+                    override fun onDone(id: String?) { handler.post { speakNextChunk() } }
+                    @Deprecated("API") override fun onError(id: String?) { handler.post { speakNextChunk() } }
                 })
             }
         }
@@ -285,12 +287,54 @@ class JarvisService : Service() {
     // ---------- Parole ----------
     private fun speak(sp: String) {
         handler.post {
+            speechQueue.clear()
             if (sp.isBlank()) { afterSpeech(); return@post }
+            speechQueue.addAll(splitSpeech(sp, 2600))
             speaking = true; Bus.speaking = true; Bus.state()
-            tts?.setSpeechRate(prefs.getFloat("tts_rate", 1.0f))
+            tts?.setLanguage(Locale.FRANCE)
+            tts?.setSpeechRate(prefs.getFloat("tts_rate", 1.0f).coerceIn(0.75f, 0.90f))
             (getSystemService(Context.AUDIO_SERVICE) as AudioManager).requestAudioFocus(focusReq)
-            val rc = tts?.speak(sp, TextToSpeech.QUEUE_FLUSH, null, "j")
-            if (rc != TextToSpeech.SUCCESS) { speaking = false; afterSpeech() }
+            speakNextChunk()
+        }
+    }
+
+    /** Coupe uniquement aux limites de phrases ou de mots ; aucun caractère n'est abandonné. */
+    private fun splitSpeech(value: String, limit: Int): List<String> {
+        val text = value.trim()
+        if (text.length <= limit) return listOf(text)
+        val chunks = mutableListOf<String>()
+        var start = 0
+        while (start < text.length) {
+            val endLimit = (start + limit).coerceAtMost(text.length)
+            if (endLimit == text.length) {
+                chunks += text.substring(start).trim()
+                break
+            }
+            val sentenceEnd = text.lastIndexOfAny(charArrayOf('.', '!', '?', ';', ':', '\\n'), endLimit - 1)
+                .takeIf { it >= start + limit / 2 }
+            val boundary = sentenceEnd ?: text.lastIndexOf(' ', endLimit).takeIf { it > start } ?: endLimit
+            chunks += text.substring(start, boundary + if (sentenceEnd != null) 1 else 0).trim()
+            start = (boundary + 1).coerceAtLeast(start + 1)
+            while (start < text.length && text[start].isWhitespace()) start++
+        }
+        return chunks.filter { it.isNotBlank() }
+    }
+
+    private fun speakNextChunk() {
+        if (speechQueue.isEmpty()) {
+            speaking = false
+            afterSpeech()
+            return
+        }
+        speaking = true
+        Bus.speaking = true
+        Bus.state()
+        val next = speechQueue.removeFirst()
+        val rc = tts?.speak(next, TextToSpeech.QUEUE_FLUSH, null, "jarvis_" + System.nanoTime())
+        if (rc != TextToSpeech.SUCCESS) {
+            speechQueue.clear()
+            speaking = false
+            afterSpeech()
         }
     }
 
@@ -301,7 +345,7 @@ class JarvisService : Service() {
         scheduleRestart(300)
     }
 
-    private fun stopSpeaking() { tts?.stop(); speaking = false; afterSpeech() }
+    private fun stopSpeaking() { speechQueue.clear(); tts?.stop(); speaking = false; afterSpeech() }
 
     private fun voiceConfirm(msg: String): Boolean {
         val latch = CountDownLatch(1)
@@ -361,6 +405,6 @@ class JarvisService : Service() {
             if (cardsThisTurn == 0) { cardsThisTurn++; Bus.post(Ev.Card("CALCUL", p, true)) }
         } else Bus.post(Ev.Msg(t, false))
         handler.post { overlayShow(p, false, false) }
-        speak(TextClean.speech(t).take(900))
+        speak(TextClean.speech(t))
     }
 }
