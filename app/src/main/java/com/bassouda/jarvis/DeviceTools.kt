@@ -213,6 +213,25 @@ class DeviceTools(private val a: Context) {
                 if (!ask("Supprimer la routine « $name » ?")) "Suppression annulée."
                 else if (DeviceRoutineStore.delete(a, name)) "Routine supprimée." else "Routine introuvable."
             }
+            "routine_schedule" -> {
+                val name = i.getString("name")
+                val delay = i.getInt("delay_minutes")
+                if (!ask("Programmer la routine « $name » dans $delay minute(s) ? Elle pourra modifier le volume ou la lampe torche sans nouvelle confirmation à l'heure prévue.")) "Programmation annulée."
+                else DeviceRoutineScheduler.schedule(a, name, delay)
+            }
+            "routine_schedules" -> {
+                val entries = DeviceRoutineScheduler.list(a)
+                if (entries.isEmpty()) "Aucune routine programmée."
+                else entries.joinToString("\\n") { entry ->
+                    val remaining = ((entry.triggerAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L) / 60000L)
+                    "ID ${entry.id} — ${entry.routineName} — dans environ ${remaining} min"
+                }
+            }
+            "routine_schedule_cancel" -> {
+                val id = i.getInt("id")
+                if (!ask("Annuler la programmation numéro $id ?")) "Annulation refusée."
+                else DeviceRoutineScheduler.cancel(a, id)
+            }
             "routine_run" -> {
                 val routine = DeviceRoutineStore.find(a, i.getString("name"))
                     ?: return "Routine introuvable."
@@ -693,6 +712,9 @@ class DeviceTools(private val a: Context) {
             put(t("routine_save", "Enregistre une routine locale de 1 à 8 étapes non destructives. Une première étape conditionnelle facultative peut être if_battery_below avec args.percent (1 à 99), ou if_charging. Les actions suivantes : open_app, open_settings, set_volume, adjust_volume, set_brightness, adjust_brightness, set_ringer, flashlight.", mapOf("name" to "Nom de routine", "steps" to "Étapes : action + args")))
             put(t("routine_list", "Liste les routines enregistrées sur cet appareil."))
             put(t("routine_run", "Exécute une routine enregistrée après confirmation explicite.", mapOf("name" to "Nom de routine")))
+            put(t("routine_schedule", "Programme une routine pour une seule exécution dans 1 à 10080 minutes. En arrière-plan, seules les actions volume et lampe torche sont autorisées. La programmation est perdue au redémarrage.", mapOf("name" to "Nom de routine", "delay_minutes" to "int:Délai en minutes")))
+            put(t("routine_schedules", "Liste les routines programmées et leur délai approximatif."))
+            put(t("routine_schedule_cancel", "Annule une routine programmée par son identifiant.", mapOf("id" to "int:Identifiant de programmation")))
             put(t("routine_delete", "Supprime une routine enregistrée.", mapOf("name" to "Nom de routine")))
         }
     }
