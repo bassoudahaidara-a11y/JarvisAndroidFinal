@@ -202,7 +202,7 @@ class DeviceTools(private val a: Context) {
             "scroll" -> svc { if (it.scroll(i.optString("direction", "down") == "down")) "OK" else "Rien à défiler" }
             "press" -> svc { if (it.global(i.getString("button"))) "OK" else "Bouton inconnu" }
             "wait" -> { Thread.sleep(i.optLong("ms", 1000).coerceIn(200, 5000)); "OK" }
-            "routine_save" -> DeviceRoutineStore.save(a, i.getString("name"), i.getJSONArray("steps"))
+            "routine_save" -> DeviceRoutineStore.save(a, i.getString("name"), i.optJSONArray("steps") ?: JSONArray(i.getString("steps")) )
             "routine_list" -> {
                 val routines = DeviceRoutineStore.list(a)
                 if (routines.isEmpty()) "Aucune routine enregistrée."
