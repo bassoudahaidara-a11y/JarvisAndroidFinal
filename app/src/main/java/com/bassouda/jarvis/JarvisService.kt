@@ -874,7 +874,7 @@ class JarvisService : Service() {
         }
         // Collecte facultative des échanges des deux moteurs. Les phrases restent privées
         // et ne deviennent jamais des notions validées sans relecture humaine.
-        if (prefs.getBoolean("learning_capture_enabled", false) &&
+        if (memoryAnswer == null && prefs.getBoolean("learning_capture_enabled", false) &&
             answer.isNotBlank() && !answer.startsWith("Erreur réseau") && !answer.startsWith("Erreur Groq")) {
             try { ConversationLearningStore(this).record(cmd, answer, learningMode) }
             catch (_: Exception) { Bus.post(Ev.Msg("Impossible d’enregistrer cet échange pour l’apprentissage.", false, true)) }
