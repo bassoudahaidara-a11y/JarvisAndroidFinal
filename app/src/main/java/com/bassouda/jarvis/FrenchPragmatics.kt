@@ -91,6 +91,13 @@ object FrenchPragmatics {
         "possessifs" to Regex("\\b(mon|ma|mes|ton|ta|tes|son|sa|ses|notre|nos|votre|vos|leurs?)\\b")
     )
 
+    private val negationPattern = Regex(
+        "\\b(ne|n')\\b.*\\b(pas|plus|jamais|guere|point|aucun|aucune|personne|rien|ni)\\b" +
+            "|\\b(pas|jamais|guere|point|aucun|aucune|personne|rien|ni)\\b" +
+            "|(?<!de )(?<!en )\\bplus\\b" +
+            "|\\bsans\\b(?! doute\\b)"
+    )
+
     fun analyze(raw: String): Utterance {
         val n = norm(raw)
         val idiomMatches = idioms.filter { item ->
@@ -118,8 +125,8 @@ object FrenchPragmatics {
             }
         }.keys
         val refs = referencePatterns.filterValues { it.containsMatchIn(n) }.keys
-        val negated = Regex("\\b(ne|n')\\b.*\\b(pas|plus|jamais|aucun|personne|rien)\\b|\\b(pas|plus|jamais)\\b").containsMatchIn(n)
-        return Utterance(n, intent, indirectRequestPatterns.any { it.containsMatchIn(n) }, fragment, negated, connectors, refs, idiomMatches)
+        return Utterance(n, intent, indirectRequestPatterns.any { it.containsMatchIn(n) },
+            fragment, negationPattern.containsMatchIn(n), connectors, refs, idiomMatches)
     }
 
     fun concepts(raw: String): Set<String> {
@@ -154,18 +161,13 @@ object FrenchPragmatics {
                     expression.contains(key) || key.contains(expression)
                 }
                 if (match != null) {
-                    return "L'expression « ${match.expression} » signifie : ${match.meaning}.\n" +
-                        "On peut aussi dire : ${match.alternatives.joinToString(", ")}.\n" +
+                    return "L'expression « ${match.expression} » signifie : ${match.meaning}.\\n" +
+                        "On peut aussi dire : ${match.alternatives.joinToString(", ")}.\\n" +
                         "Registre : ${match.register}."
                 }
-                // Une expression inconnue n'est pas interprétée au hasard.
                 return null
             }
         }
-
-        // Les demandes indirectes sont transmises au routeur d'actions de LocalBrain.
-        // Cette couche ne doit pas répondre à la place d'une action demandée.
-
         if (Regex("\\b(que veut dire|que signifie)\\b.*\\b(avoir l'air|donner l'air)\\b").containsMatchIn(n)) {
             return "« Avoir l'air » signifie « sembler » ou « paraître ». Exemple : « Il a l'air fatigué » signifie « Il semble fatigué ». « Donner l'air de » signifie « donner l'impression de »."
         }
