@@ -181,7 +181,7 @@ object FrenchPragmatics {
         if (a.negated) lines += "Une négation est présente ; elle peut changer le sens de toute la consigne."
         if (a.connectors.isNotEmpty()) lines += "Relations repérées : ${a.connectors.joinToString(", ")}."
         if (a.references.isNotEmpty()) lines += "Pronoms ou mots de reprise repérés : ${a.references.joinToString(", ")}. Leur référent doit être recherché dans le contexte."
-        if (a.idioms.isNotEmpty()) lines += a.idioms.joinToString("\\n") { "Expression « ${it.expression} » : ${it.meaning}." }
-        return lines.joinToString("\\n")
+        if (a.idioms.isNotEmpty()) lines += a.idioms.joinToString("\n") { "Expression « ${it.expression} » : ${it.meaning}." }
+        return lines.joinToString("\n")
     }
 }
