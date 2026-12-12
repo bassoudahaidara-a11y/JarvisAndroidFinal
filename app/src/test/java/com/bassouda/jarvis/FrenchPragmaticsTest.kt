@@ -25,6 +25,16 @@ class FrenchPragmaticsTest {
         assertFalse(FrenchPragmatics.analyze("Allume la lampe maintenant").negated)
     }
 
+    @Test fun doesNotConfuseAdditionWithNegation() {
+        assertFalse(FrenchPragmatics.analyze("De plus, allume la lampe").negated)
+        assertFalse(FrenchPragmatics.analyze("Sans doute, il viendra").negated)
+    }
+
+    @Test fun detectsStandaloneNegativeWords() {
+        assertTrue(FrenchPragmatics.analyze("Je ne veux plus attendre").negated)
+        assertTrue(FrenchPragmatics.analyze("Aucun élève n'est absent").negated)
+    }
+
     @Test fun identifiesCauseAndOppositionConnectors() {
         val result = FrenchPragmatics.analyze("Je révise parce que j'ai un examen, mais je suis fatigué.")
         assertTrue(result.connectors.contains("cause"))
