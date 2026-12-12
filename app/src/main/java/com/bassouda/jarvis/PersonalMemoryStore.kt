@@ -70,11 +70,9 @@ class PersonalMemoryStore(context: Context) {
     @Synchronized
     fun clear(): Boolean = preferences.edit().remove(KEY_ENTRIES).commit()
 
-    private fun read(): JSONArray = try {
+    private fun read(): JSONArray {
         val raw = preferences.getString(KEY_ENTRIES, null)
-        if (raw.isNullOrBlank()) JSONArray() else JSONArray(raw)
-    } catch (_: Exception) {
-        JSONArray()
+        return if (raw.isNullOrBlank()) JSONArray() else JSONArray(raw)
     }
 
     companion object {
