@@ -781,19 +781,65 @@ class JarvisService : Service() {
         return result
     }
 
+    private fun handlePersonalMemoryCommand(command: String): String? {
+        val text = command.trim()
+        val store = try { PersonalMemoryStore(this) } catch (_: Exception) {
+            return if (Regex("(?iu)^(?:retiens|mémorise|memorise)\\b").containsMatchIn(text))
+                "Je ne peux pas accéder à la mémoire chiffrée sur cet appareil. Rien n'a été enregistré."
+            else null
+        }
+
+        val remember = Regex("(?iu)^(?:retiens|mémorise|memorise)(?:-moi)?\\s+(?:que\\s+)?(.+)$").matchEntire(text)
+        if (remember != null) {
+            val value = remember.groupValues[1].trim().trimEnd('.', '!')
+            if (value.isBlank()) return "Dis-moi précisément ce que tu veux que je retienne."
+            return try {
+                if (store.remember(value)) "C'est retenu dans ma mémoire privée : $value"
+                else "Cette information est déjà dans ma mémoire, ou elle est vide."
+            } catch (_: Exception) { "Je n'ai pas pu enregistrer cette information dans la mémoire chiffrée." }
+        }
+
+        if (Regex("(?iu)^(?:qu'as-tu retenu|que sais-tu de ce que j'ai mémorisé|montre ma mémoire|liste ma mémoire)$").matches(text)) {
+            return try {
+                val items = store.entries()
+                if (items.isEmpty()) "Ma mémoire personnelle est vide."
+                else "Voici ce que tu m'as demandé de retenir :\\n" + items.mapIndexed { i, item -> "${i + 1}. ${item.text}" }.joinToString("\\n")
+            } catch (_: Exception) { "Je n'ai pas pu lire la mémoire chiffrée." }
+        }
+
+        if (Regex("(?iu)^(?:oublie tout|efface toute ma mémoire|oublie tout ce que tu as mémorisé)$").matches(text)) {
+            return try {
+                if (store.clear()) "Toutes les informations de ma mémoire personnelle ont été effacées."
+                else "Je n'ai pas pu effacer la mémoire."
+            } catch (_: Exception) { "Je n'ai pas pu effacer la mémoire chiffrée." }
+        }
+
+        val forget = Regex("(?iu)^oublie\\s+(.+)$").matchEntire(text)
+        if (forget != null) {
+            val query = forget.groupValues[1].trim().trimEnd('.', '!')
+            return try {
+                val count = store.forget(query)
+                if (count == 0) "Je n'ai trouvé aucune information correspondante dans ma mémoire."
+                else "J'ai effacé $count information(s) correspondante(s) de ma mémoire."
+            } catch (_: Exception) { "Je n'ai pas pu modifier la mémoire chiffrée." }
+        }
+        return null
+    }
+
     // ---------- Traitement d'une demande ----------
     private fun process(text: String) {
         cardsThisTurn = 0
         Bus.post(Ev.Msg(text, true))
         handler.post { overlayShow("« " + text.take(120) + " »", false, true) }
         val cmd = LocalBrain.afterWake(text)?.takeIf { it.isNotBlank() } ?: text
+        val memoryAnswer = handlePersonalMemoryCommand(cmd)
         if (LocalBrain.isStop(cmd)) { handler.post { stopSpeaking() }; return }
         Bus.thinking = true; Bus.state()
         val bye = LocalBrain.isGoodbye(cmd)
         val storyAnswer = OfflineStoryLibrary.respond(cmd)
         val t = tools
         var learningMode = "offline"
-        val answer: String = when {
+        val answer: String = memoryAnswer ?: when {
             bye -> "À bientôt."
             storyAnswer != null -> storyAnswer
             t == null -> LocalBrain.handleStudyOnly(cmd) ?: LocalBrain.unknownReply(cmd)
