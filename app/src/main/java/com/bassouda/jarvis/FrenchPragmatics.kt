@@ -93,7 +93,9 @@ object FrenchPragmatics {
 
     private val negationPattern = Regex(
         "\\b(ne|n')\\b.*\\b(pas|plus|jamais|guere|point|aucun|aucune|personne|rien|ni)\\b" +
-            "|\\b(pas|plus|jamais|sans|aucun|aucune|ni)\\b"
+            "|\\b(pas|jamais|guere|point|aucun|aucune|personne|rien|ni)\\b" +
+            "|(?<!de )(?<!en )\\bplus\\b" +
+            "|\\bsans\\b(?! doute\\b)"
     )
 
     fun analyze(raw: String): Utterance {
