@@ -23,10 +23,10 @@ class PersonalMemoryStore(context: Context) {
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
     )
 
-    data class Entry(val id: String, val text: String, val createdAt: Long)
+    data class Entry(val id: String, val text: String, val category: String, val createdAt: Long)
 
     @Synchronized
-    fun remember(text: String): Boolean {
+    fun remember(text: String, category: String = "note"): Boolean {
         val value = text.trim().take(MAX_TEXT_LENGTH)
         if (value.isBlank()) return false
         val items = read()
@@ -36,6 +36,7 @@ class PersonalMemoryStore(context: Context) {
         items.put(JSONObject()
             .put("id", UUID.randomUUID().toString())
             .put("text", value)
+            .put("category", category.take(24))
             .put("created_at", System.currentTimeMillis()))
         preferences.edit().putString(KEY_ENTRIES, items.toString()).commit()
     }
@@ -47,7 +48,7 @@ class PersonalMemoryStore(context: Context) {
             val item = items.optJSONObject(index) ?: return@mapNotNull null
             val value = item.optString("text").trim()
             if (value.isBlank()) null else Entry(
-                item.optString("id"), value, item.optLong("created_at")
+                item.optString("id"), value, item.optString("category", "note"), item.optLong("created_at")
             )
         }
     }
