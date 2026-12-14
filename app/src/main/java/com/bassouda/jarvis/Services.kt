@@ -13,36 +13,101 @@ import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.net.URL
+import javax.net.ssl.SSLException
 
 /** Services gratuits sans clé (météo, devises, images) et outils de fichiers (PDF, téléchargements, galerie). */
 object Services {
     const val UA = "Mozilla/5.0 (Linux; Android 15) JarvisAndroid/3.0"
 
+    private fun checkedUrl(value: String): URL {
+        val parsed = URL(value)
+        require(parsed.protocol == "https" || parsed.protocol == "http") {
+            "Adresse refusée : seuls les liens HTTP et HTTPS sont acceptés."
+        }
+        return parsed
+    }
+
+    private fun networkFailure(error: Exception): IOException = when (error) {
+        is UnknownHostException -> IOException("Connexion Internet indisponible : vérifiez le Wi-Fi ou les données mobiles.", error)
+        is SocketTimeoutException -> IOException("Le serveur met trop de temps à répondre. Réessayez avec une connexion plus stable.", error)
+        is ConnectException -> IOException("Le serveur est inaccessible pour le moment. Réessayez plus tard.", error)
+        is SSLException -> IOException("La connexion sécurisée a échoué. Vérifiez la date du téléphone et le réseau.", error)
+        else -> IOException("Échec du transfert réseau : ${error.message ?: error.javaClass.simpleName}", error)
+    }
+
     fun httpGet(u: String, timeout: Int = 15000): String {
-        val c = URL(u).openConnection() as HttpURLConnection
-        c.connectTimeout = 10000; c.readTimeout = timeout
-        c.setRequestProperty("User-Agent", UA)
-        return c.inputStream.bufferedReader().readText()
+        val c = try { checkedUrl(u).openConnection() as HttpURLConnection }
+        catch (e: Exception) { throw networkFailure(e) }
+        try {
+            c.connectTimeout = 10000
+            c.readTimeout = timeout
+            c.instanceFollowRedirects = true
+            c.setRequestProperty("User-Agent", UA)
+            c.setRequestProperty("Accept", "text/html,application/json,*/*")
+            val status = c.responseCode
+            if (status !in 200..299) {
+                val detail = (c.errorStream?.bufferedReader()?.use { it.readText() } ?: "").take(300)
+                throw IOException("Le serveur a répondu HTTP $status" + if (detail.isBlank()) "." else " : $detail")
+            }
+            return c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (e: IOException) {
+            if (e.message?.startsWith("Le serveur a répondu HTTP") == true) throw e
+            throw networkFailure(e)
+        } catch (e: Exception) {
+            throw networkFailure(e)
+        } finally {
+            c.disconnect()
+        }
     }
 
     fun downloadBytes(u: String, maxBytes: Int = 25_000_000): ByteArray {
-        val c = URL(u).openConnection() as HttpURLConnection
-        c.connectTimeout = 10000; c.readTimeout = 90000
-        c.setRequestProperty("User-Agent", UA)
-        val out = ByteArrayOutputStream()
-        c.inputStream.use { ins ->
-            val buf = ByteArray(16384); var total = 0
-            while (true) {
-                val n = ins.read(buf)
-                if (n < 0) break
-                total += n
-                if (total > maxBytes) throw IllegalStateException("fichier trop gros")
-                out.write(buf, 0, n)
+        require(maxBytes > 0) { "Taille maximale invalide." }
+        val c = try { checkedUrl(u).openConnection() as HttpURLConnection }
+        catch (e: Exception) { throw networkFailure(e) }
+        try {
+            c.connectTimeout = 10000
+            c.readTimeout = 90000
+            c.instanceFollowRedirects = true
+            c.setRequestProperty("User-Agent", UA)
+            c.setRequestProperty("Accept", "*/*")
+            val status = c.responseCode
+            if (status !in 200..299) {
+                val detail = (c.errorStream?.bufferedReader()?.use { it.readText() } ?: "").take(300)
+                throw IOException("Téléchargement refusé par le serveur (HTTP $status)" +
+                    if (detail.isBlank()) "." else " : $detail")
             }
+            val declaredSize = c.getHeaderFieldLong("Content-Length", -1L)
+            if (declaredSize > maxBytes) throw IOException("Fichier trop volumineux : limite de ${maxBytes / 1_000_000} Mo.")
+            val out = ByteArrayOutputStream()
+            c.inputStream.use { ins ->
+                val buf = ByteArray(16384)
+                var total = 0
+                while (true) {
+                    val n = ins.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > maxBytes) throw IOException("Fichier trop volumineux : limite de ${maxBytes / 1_000_000} Mo.")
+                    out.write(buf, 0, n)
+                }
+            }
+            if (out.size() == 0) throw IOException("Le serveur a envoyé un fichier vide.")
+            return out.toByteArray()
+        } catch (e: IOException) {
+            if (e.message?.startsWith("Téléchargement refusé") == true ||
+                e.message?.startsWith("Fichier trop volumineux") == true ||
+                e.message?.startsWith("Le serveur a envoyé") == true) throw e
+            throw networkFailure(e)
+        } catch (e: Exception) {
+            throw networkFailure(e)
+        } finally {
+            c.disconnect()
         }
-        return out.toByteArray()
     }
 
     fun mimeFor(name: String): String =
