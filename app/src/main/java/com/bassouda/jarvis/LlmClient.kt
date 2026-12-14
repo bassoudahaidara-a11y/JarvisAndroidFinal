@@ -91,12 +91,24 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
         return out
     }
 
-    private fun listModels(): List<String> = try {
-        val c = URL("https://api.groq.com/openai/v1/models").openConnection() as HttpURLConnection
-        c.setRequestProperty("Authorization", "Bearer $key"); c.connectTimeout = 8000; c.readTimeout = 10000
-        val data = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("data")
-        (0 until data.length()).map { data.getJSONObject(it).optString("id") }
-    } catch (e: Exception) { emptyList() }
+    private fun listModels(): List<String> {
+        val c = try { URL("https://api.groq.com/openai/v1/models").openConnection() as HttpURLConnection }
+        catch (_: Exception) { return emptyList() }
+        return try {
+            c.setRequestProperty("Authorization", "Bearer $key")
+            c.connectTimeout = 8000
+            c.readTimeout = 10000
+            val status = c.responseCode
+            if (status !in 200..299) return emptyList()
+            val data = JSONObject(c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                .getJSONArray("data")
+            (0 until data.length()).map { data.getJSONObject(it).optString("id") }.filter { it.isNotBlank() }
+        } catch (_: Exception) {
+            emptyList()
+        } finally {
+            c.disconnect()
+        }
+    }
 
     private val bad = mutableSetOf<String>()
 
@@ -122,6 +134,8 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
         return when {
             code == "invalid_api_key" || m.contains("Invalid API Key", true) -> "Clé Groq refusée. Touchez CLÉ API et collez une clé valide (gsk_…)."
             code == "rate_limit_exceeded" -> "Limite gratuite Groq atteinte, réessayez dans un instant."
+            code == "server_error" || m.contains("HTTP 5") -> "Le service Groq rencontre un problème temporaire. Réessayez plus tard."
+            code == "http_error" || m.contains("HTTP 4") -> "La requête a été refusée par Groq : $m"
             else -> "Erreur Groq : $m"
         }
     }
