@@ -14,6 +14,27 @@ l'enregistrement d'une conversation avec l'apprentissage effectif des poids du m
 - Évaluation du modèle et rapport des réponses incorrectes.
 - Architecture originale Bassouda Brain et scripts de préparation/entraînement.
 
+## Fonctions pratiques de Jarvis
+
+Les fonctions suivantes existaient déjà dans le code de départ et sont conservées :
+
+- Création de PDF et de documents texte (TXT, Markdown, HTML et CSV).
+- Recherche d'images sur Wikimedia Commons et affichage dans l'application.
+- Téléchargement de fichiers dans Téléchargements/Jarvis après confirmation.
+- Enregistrement des images dans la Galerie.
+
+La gestion réseau a été renforcée dans Services.kt et LlmClient.kt :
+- Vérification des réponses HTTP au lieu de supposer qu'une requête a réussi.
+- Messages distincts pour absence de réseau, délai dépassé, serveur inaccessible et échec TLS.
+- Fermeture des connexions dans tous les cas.
+- Refus des fichiers dépassant la limite de téléchargement, y compris lorsque la taille annoncée est connue.
+- Gestion des réponses serveur vides et des erreurs HTTP Groq.
+
+Le prompt de Groq demande maintenant de distinguer [SOURCE CONSULTÉE],
+[CONFIRMÉ PAR SOURCE], [À CONFIRMER] et [CALCULÉ]. Ce sont des consignes au
+modèle, pas une preuve mathématique de vérité : l'utilisateur doit toujours pouvoir
+voir la source et les limites de la vérification.
+
 ## Ajouts de cette phase
 
 Le module brain/learning_manager.py apporte deux opérations indépendantes :
