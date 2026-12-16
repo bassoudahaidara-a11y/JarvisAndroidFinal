@@ -1,0 +1,25 @@
+name: Jarvis Windows Desktop
+
+on:
+  push:
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows-desktop.yml"
+  pull_request:
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows-desktop.yml"
+
+jobs:
+  windows-python:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check syntax
+        run: python -m py_compile windows/app.py windows/test_app.py
+      - name: Run tests
+        working-directory: windows
+        run: python -m unittest -v
