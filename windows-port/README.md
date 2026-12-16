@@ -45,3 +45,5 @@ Les éléments suivants ne sont pas encore portés :
 Les échanges archivés sont seulement conservés pour examen. **Ils ne réentraînent pas les poids d'un modèle.** Les actions Windows de cette étape sont limitées à une liste fixe ; aucun texte libre n'est exécuté dans CMD ou PowerShell.
 
 L'interface reprend l'organisation visuelle de Jarvis Android, mais la reproduction n'est pas pixel par pixel. Cette version ne doit être déclarée prête qu'après compilation réussie et tests sur un vrai PC Windows.
+
+Le pipeline Windows est exécuté via GitHub Actions sur les changements de cette branche ou de sa pull request.
