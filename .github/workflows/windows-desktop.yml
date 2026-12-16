@@ -23,3 +23,15 @@ jobs:
       - name: Run tests
         working-directory: windows
         run: python -m unittest -v
+      - name: Build Windows application
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r windows/requirements.txt pyinstaller
+          pyinstaller --noconfirm --windowed --name JarvisWindows --hidden-import pyautogui windows/app.py
+      - name: Upload Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: JarvisWindows-Windows-x64
+          path: dist/JarvisWindows/
+          if-no-files-found: error
+          retention-days: 14
