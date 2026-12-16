@@ -100,6 +100,7 @@ private object Groq {
 }
 
 private fun localAnswer(q: String): String? {
+    WindowsControl.handle(q)?.let { return it }
     val s = q.lowercase()
     if (s.contains("heure") && (s.contains("quelle") || s.contains("combien") || s.contains("donne"))) {
         return "Il est " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm")) + "."
