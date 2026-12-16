@@ -1,0 +1,35 @@
+name: Build Jarvis Windows EXE
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-exact-port]
+    paths:
+      - 'windows-port/**'
+      - '.github/workflows/windows-exe.yml'
+  pull_request:
+    branches: [phase-9-evolutionary-learning]
+    paths:
+      - 'windows-port/**'
+      - '.github/workflows/windows-exe.yml'
+permissions:
+  contents: read
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Compile and package EXE
+        run: gradle --no-daemon -p windows-port :windows-app:packageExe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bassouda-Jarvis-Windows-EXE
+          path: windows-port/windows-app/build/compose/binaries/main/exe/*.exe
+          if-no-files-found: error
+          retention-days: 14
