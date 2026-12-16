@@ -157,8 +157,8 @@ private fun App() {
                 }
             }, { page = Page.SETTINGS }, {
                 enabled = !enabled; status = if (enabled) "● ASSISTANT ACTIVÉ" else "● ASSISTANT ARRÊTÉ"
-            }, { chat.add(Message("Interface Windows opérationnelle. Les fonctions Android restent à porter.", false)) }),
-                { enabled = !enabled })
+            }, { chat.add(Message("Interface Windows opérationnelle. Les fonctions Android restent à porter.", false)) },
+                { /* L'orbe reste un élément visuel tant que la commande vocale n'est pas portée. */ })
             Page.SETTINGS -> SettingsPage(model, { model = it; prefs.put("model", it) },
                 offline, { offline = it; prefs.putBoolean("offline", it) },
                 training, { training = it; prefs.putBoolean("training", it) },
