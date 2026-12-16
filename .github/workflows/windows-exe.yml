@@ -6,6 +6,11 @@ on:
     paths:
       - 'windows-port/**'
       - '.github/workflows/windows-exe.yml'
+  pull_request:
+    branches: [windows-exact-port]
+    paths:
+      - 'windows-port/**'
+      - '.github/workflows/windows-exe.yml'
 permissions:
   contents: read
 jobs:
