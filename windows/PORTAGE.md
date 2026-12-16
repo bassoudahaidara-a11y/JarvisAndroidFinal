@@ -38,6 +38,8 @@ Le portage doit donc séparer :
 - [ ] Compiler un paquet Windows x64 et tester son démarrage.
 - [ ] Vérifier la mémoire utilisée et le fonctionnement sur Windows 10.
 
-## État actuel
+## État actuel au 16 décembre 2026
 
-Cette branche est le chantier isolé du portage fidèle. Aucun exécutable final n'est encore produit. Une compilation n'est considérée réussie qu'après exécution des tests et vérification de l'artefact Windows.
+Une première coquille Windows est présente dans `windows-port/` : écran de clé, conversation, réglages, apprentissage, client Groq texte, protection DPAPI de la clé et quelques commandes Windows explicitement autorisées. Le workflow de génération EXE est défini.
+
+Ce n'est pas une parité fonctionnelle complète : le cerveau hors ligne Android, le micro, la synthèse vocale, le service permanent, l'accessibilité et la majorité des DeviceTools ne sont pas encore portés. L'interface reprend les repères visuels et l'organisation, mais n'est pas encore validée pixel par pixel. Aucun EXE n'est déclaré prêt tant que la compilation Windows et un test réel n'ont pas réussi.
