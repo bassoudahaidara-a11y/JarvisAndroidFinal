@@ -7,6 +7,10 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 
 /**
  * Client Groq (rapide). Optimisé pour la vitesse : modèle mémorisé, seulement les outils utiles à chaque demande,
@@ -19,6 +23,7 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
             "Réponds toujours en français naturel, comme à l'oral, clair et précis. Comprends les questions courtes, même si elles ne contiennent pas le nom exact d'une matière. " +
             "Pour les questions de mathématiques, physique, chimie et biologie, explique la notion avec des mots simples, donne la formule utile, définis les symboles et détaille les calculs étape par étape quand il y a un exercice. " +
             "Ne réponds pas simplement « je ne connais pas » si tu peux expliquer le principe ; si une donnée manque, demande uniquement cette donnée et n'invente jamais de valeur. " +
+            "Fiabilité : si une information est directement étayée par une source consultée, indique [SOURCE CONSULTÉE] et donne son lien ou son nom. Si une source officielle confirme explicitement le fait, indique [CONFIRMÉ PAR SOURCE]. Si les preuves manquent, sont contradictoires ou reposent sur une supposition, indique [À CONFIRMER] et explique brièvement ce qui manque. Pour un résultat obtenu par calcul, indique [CALCULÉ]. Ne prétends jamais avoir vérifié une information sans source réellement consultée ; une recherche seule ne garantit pas la vérité. " +
             "Texte brut : jamais d'astérisques, de dièses, de tirets de liste, de tableaux, de gras ni de LaTeX. " +
             "Dis les nombres, dates et heures comme on les dit. Les maths s'écrivent comme dans un cahier avec ², ³, √, ×, ÷, −, Δ, une étape par ligne " +
             "(exemple : x² − 5x − 6 = 0, puis Δ = 49, puis x₁ = 6 et x₂ = −1). Pour tout calcul ou équation, utilise l'outil calculate. " +
@@ -86,12 +91,24 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
         return out
     }
 
-    private fun listModels(): List<String> = try {
-        val c = URL("https://api.groq.com/openai/v1/models").openConnection() as HttpURLConnection
-        c.setRequestProperty("Authorization", "Bearer $key"); c.connectTimeout = 8000; c.readTimeout = 10000
-        val data = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("data")
-        (0 until data.length()).map { data.getJSONObject(it).optString("id") }
-    } catch (e: Exception) { emptyList() }
+    private fun listModels(): List<String> {
+        val c = try { URL("https://api.groq.com/openai/v1/models").openConnection() as HttpURLConnection }
+        catch (_: Exception) { return emptyList() }
+        return try {
+            c.setRequestProperty("Authorization", "Bearer $key")
+            c.connectTimeout = 8000
+            c.readTimeout = 10000
+            val status = c.responseCode
+            if (status !in 200..299) return emptyList()
+            val data = JSONObject(c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                .getJSONArray("data")
+            (0 until data.length()).map { data.getJSONObject(it).optString("id") }.filter { it.isNotBlank() }
+        } catch (_: Exception) {
+            emptyList()
+        } finally {
+            c.disconnect()
+        }
+    }
 
     private val bad = mutableSetOf<String>()
 
@@ -117,6 +134,8 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
         return when {
             code == "invalid_api_key" || m.contains("Invalid API Key", true) -> "Clé Groq refusée. Touchez CLÉ API et collez une clé valide (gsk_…)."
             code == "rate_limit_exceeded" -> "Limite gratuite Groq atteinte, réessayez dans un instant."
+            code == "server_error" || m.contains("HTTP 5") -> "Le service Groq rencontre un problème temporaire. Réessayez plus tard."
+            code == "http_error" || m.contains("HTTP 4") -> "La requête a été refusée par Groq : $m"
             else -> "Erreur Groq : $m"
         }
     }
@@ -147,7 +166,7 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
         var toolRetries = 0; var modelRetries = 0; var waits = 0; var shrunk = false
         repeat(16) {
             trim()
-            val resp = try { call(model!!, requestMessages(), true) } catch (e: Exception) { return "Erreur réseau : ${e.message}" }
+            val resp = try { call(model!!, requestMessages(), true) } catch (e: Exception) { return networkMessage(e) }
             if (resp.has("error")) {
                 val err = resp.optJSONObject("error") ?: JSONObject().put("message", resp.optString("error"))
                 val m = err.optString("message"); val code = err.optString("code")
@@ -200,17 +219,44 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
         return m
     }
 
+    private fun networkMessage(error: Exception): String = when (error) {
+        is UnknownHostException -> "Connexion Internet indisponible : vérifiez le Wi-Fi ou les données mobiles. Jarvis n'a pas reçu de réponse de Groq."
+        is SocketTimeoutException -> "Le serveur Groq met trop de temps à répondre. Réessayez lorsque la connexion sera plus stable."
+        is ConnectException -> "Impossible d'établir la connexion avec Groq. Vérifiez votre réseau puis réessayez."
+        is SSLException -> "La connexion sécurisée avec Groq a échoué. Vérifiez la date du téléphone et votre connexion."
+        else -> "Erreur réseau avec Groq : ${error.message ?: error.javaClass.simpleName}. Réessayez après avoir vérifié Internet."
+    }
+
     private fun call(mdl: String, msgs: JSONArray, withTools: Boolean): JSONObject {
         val body = JSONObject().put("model", mdl).put("messages", msgs).put("temperature", 0.4).put("max_tokens", 3000)
         if (withTools) body.put("tools", activeTools()).put("tool_choice", "auto")
         if (mdl.contains("gpt-oss")) body.put("reasoning_effort", "low")
         val c = URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 90000; c.doOutput = true
-        c.setRequestProperty("Content-Type", "application/json")
-        c.setRequestProperty("Authorization", "Bearer $key")
-        c.outputStream.use { it.write(body.toString().toByteArray()) }
-        val s = if (c.responseCode < 400) c.inputStream else c.errorStream
-        return JSONObject(s.bufferedReader().readText())
+        try {
+            c.requestMethod = "POST"
+            c.connectTimeout = 15000
+            c.readTimeout = 90000
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("Accept", "application/json")
+            c.setRequestProperty("Authorization", "Bearer $key")
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = c.responseCode
+            val stream = if (status < 400) c.inputStream else c.errorStream
+            val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (responseText.isBlank()) {
+                return JSONObject().put("error", JSONObject()
+                    .put("message", "Réponse HTTP $status sans contenu.")
+                    .put("code", if (status >= 500) "server_error" else "http_error"))
+            }
+            val parsed = JSONObject(responseText)
+            if (status >= 400 && !parsed.has("error")) {
+                parsed.put("error", JSONObject().put("message", "Erreur HTTP $status"))
+            }
+            return parsed
+        } finally {
+            c.disconnect()
+        }
     }
 
     /** Auto-test : connexion, outils, recherche web, Wikipédia, météo, accessibilité. */
