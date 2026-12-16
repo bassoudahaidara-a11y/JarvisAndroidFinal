@@ -7,7 +7,7 @@ on:
       - 'windows-port/**'
       - '.github/workflows/windows-exe.yml'
   pull_request:
-    branches: [windows-exact-port]
+    branches: [phase-9-evolutionary-learning]
     paths:
       - 'windows-port/**'
       - '.github/workflows/windows-exe.yml'
