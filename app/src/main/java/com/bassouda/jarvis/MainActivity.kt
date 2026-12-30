@@ -239,6 +239,9 @@ class MainActivity : Activity() {
         })
         val et = field("gsk_...", true).apply { setText(prefs.getString("groq_key", "") ?: "") }
         box.addView(et)
+        val more = listOf("groq_key2", "groq_key3").mapIndexed { i, n ->
+            field("Clé ${i + 2} (facultative)", true).apply { setText(prefs.getString(n, "") ?: "") }.also { box.addView(it) }
+        }
         box.addView(TextView(this).apply {
             text = "ACTIVER"; gravity = Gravity.CENTER; setTextColor(Color.rgb(2, 20, 24)); textSize = 15f
             typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.2f; background = capsule(CYAN, CYAN)
@@ -246,7 +249,7 @@ class MainActivity : Activity() {
                 val k = et.text.toString().trim()
                 if (!k.startsWith("gsk_") || k.length < 20) Toast.makeText(this@MainActivity, "Clé Groq invalide (elle commence par gsk_)", Toast.LENGTH_LONG).show()
                 else {
-                    prefs.edit().putString("groq_key", k).putBoolean("offline_only", false).remove("groq_model").apply()
+                    prefs.edit().putString("groq_key2", more[0].text.toString().trim()).putString("groq_key3", more[1].text.toString().trim()).putString("groq_key", k).putBoolean("offline_only", false).remove("groq_model").apply()
                     JarvisService.instance?.reloadSettings()
                     if (!prefs.getBoolean("setup_done", false)) showSettings() else showMain()
                 }

@@ -32,9 +32,9 @@ class StudioActivity : Activity() {
         intArrayOf(Color.parseColor(color), Color.parseColor("#10253F"))).apply {
         setCornerRadius(80f); setStroke(2, Color.parseColor("#3BC9E6"))
     }
-    private fun button(label: String, action: () -> Unit) = Button(this).apply {
+    private fun button(label: String, action: (android.view.View) -> Unit) = Button(this).apply {
         text = label; setAllCaps(false); minWidth = 0; minHeight = 0; setPadding(36, 22, 36, 22); stateListAnimator = null; setTextColor(Color.WHITE); background = round("#0E3A4A")
-        setOnClickListener { action() }
+        setOnClickListener { action(it) }
     }
 
     override fun onCreate(state: Bundle?) {
@@ -48,36 +48,45 @@ class StudioActivity : Activity() {
             hint = "Crée une maison en 3D, un jeu…"; setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY); background = round("#0B1620"); setPadding(40, 30, 40, 30)
         }
-        fun strip(items: List<Pair<String, () -> Unit>>) = HorizontalScrollView(this).apply {
-            addView(LinearLayout(context).apply { items.forEach { addView(button(it.first, it.second)) } })
-        }
-        val types = strip(listOf("Histoire dessinée", "Leçon animée", "Objet 3D", "Jeu", "Affiche", "Site web", "Schéma animé", "Calculatrice", "Document", "Logo").map { kind ->
-            kind to { plan = ""; input.setText("Crée : $kind, "); input.setSelection(input.text.length) }
-        })
-        val tools = strip(listOf<Pair<String, () -> Unit>>(
-            "Écouter" to { listen() }, "Silence" to { voice?.stop(); Unit }, "Code" to { showCode() }, "Aperçu" to { show(saved()) }, "Annuler" to { undo() },
-            "Copier" to { copy() }, "Partager" to { share() }, "Nouveau" to { reset() }, "3 clés" to { keys() }))
-        make = button("✨ Créer maintenant") { create(true) }.apply {
-            background = round("#0891B2"); visibility = android.view.View.GONE
-        }
+        make = button("✨ Créer maintenant") { create(true) }.apply { visibility = android.view.View.GONE }
         voice = android.speech.tts.TextToSpeech(this) { voice?.language = java.util.Locale.FRANCE }
+        voice?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+            override fun onStart(id: String?) {}
+            @Deprecated("Deprecated in Java") override fun onError(id: String?) {}
+            override fun onDone(id: String?) {
+                val next = id?.removePrefix("scene_")?.toIntOrNull()?.plus(1) ?: return
+                runOnUiThread { scene(next) }
+            }
+        })
         val title = TextView(this).apply {
-            text = "J.A.R.V.I.S.  STUDIO"; textSize = 20f; letterSpacing = 0.15f
-            setTextColor(Color.parseColor("#67E8F9")); gravity = android.view.Gravity.CENTER; setPadding(0, 12, 0, 12)
+            text = "✦ Studio"; textSize = 20f; setTextColor(Color.parseColor("#67E8F9")); setPadding(12, 0, 0, 0)
+        }
+        val top = LinearLayout(this).apply {
+            setGravity(android.view.Gravity.CENTER_VERTICAL)
+            addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(button("⋯") { menu(it, listOf(
+                "Nouveau" to { reset() }, "Annuler" to { undo() }, "Écouter / rejouer" to { listen() },
+                "Silence" to { voice?.stop(); Unit }, "Voir le code" to { showCode() }, "Copier le code" to { copy() },
+                "Partager" to { share() }, "Mes clés" to { keys() })) })
         }
         val bar = LinearLayout(this).apply {
-            addView(button("Image") {
-                startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 1)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(button("Préparer") { create(false) }, LinearLayout.LayoutParams(0, -2, 1.4f))
+            setGravity(android.view.Gravity.CENTER_VERTICAL)
+            addView(button("＋") { v ->
+                val kinds = listOf("Histoire", "Leçon animée", "Objet 3D", "Jeu", "Affiche", "Site web", "Logo")
+                menu(v, listOf<Pair<String, () -> Unit>>("Ajouter une image" to {
+                    startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 1)
+                }) + kinds.map { kind -> kind to { plan = ""; input.setText("Crée : $kind, "); input.setSelection(input.text.length) } })
+            })
+            addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(button("➤") { create(false) })
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#050B12"))
             fitsSystemWindows = true; setPadding(16, 16, 16, 16)
-            addView(title); addView(tools); addView(web, LinearLayout.LayoutParams(-1, 0, 1f)); addView(make); addView(types); addView(input); addView(bar)
+            addView(top); addView(web, LinearLayout.LayoutParams(-1, 0, 1f)); addView(make); addView(bar)
         })
         val saved = File(filesDir, "studio.txt")
-        show(if (saved.exists()) saved.readText() else "Que voulez-vous fabriquer ?\n\n1. Choisissez un type ou décrivez votre idée.\n2. Touchez Préparer et discutons.\n3. Quand c'est bon, touchez Créer maintenant.")
+        show(if (saved.exists()) saved.readText() else "Que voulez-vous voir ? Écrivez votre idée, puis touchez ➤.")
         intent.getStringExtra("demande")?.let { input.setText(it); create(false) }
     }
 
@@ -101,6 +110,7 @@ class StudioActivity : Activity() {
 
     /** Lit tout le texte affiché, en morceaux. */
     private fun listen() {
+        if (scenes != null) return play()
         val text = saved().replace(Regex("```html[\\s\\S]*?```"), "").replace("**", "").replace("PIECE:", "")
         voice?.stop()
         text.chunked(3000).forEachIndexed { i, part ->
@@ -109,6 +119,64 @@ class StudioActivity : Activity() {
     }
     override fun onDestroy() {
         voice?.shutdown(); web.destroy(); super.onDestroy()
+    }
+
+    private var scenes: JSONArray? = null
+    private val faces = mapOf("lion" to "🦁", "lievre" to "🐇", "tortue" to "🐢", "singe" to "🐒", "elephant" to "🐘",
+        "crocodile" to "🐊", "hyene" to "🐕", "oiseau" to "🐦", "garcon" to "👦🏾", "fille" to "👧🏾", "vieux" to "👴🏾", "femme" to "👩🏾")
+
+    /** Lecteur automatique : chaque scène avance quand la voix a fini. */
+    private fun play() {
+        voice?.stop()
+        val page = "<meta name=viewport content='width=device-width,initial-scale=1'><style>body{margin:0;background:#050B12;color:#fff;font:19px/1.5 sans-serif}" +
+            "#s{height:62vh;position:relative;border-radius:24px;overflow:hidden;transition:background 1s}" +
+            "#a{position:absolute;bottom:8%;width:100%;display:flex;justify-content:space-evenly;align-items:flex-end}" +
+            "span{font-size:84px;transition:transform .4s;animation:m 2s ease-in-out infinite}.on{font-size:112px;animation-duration:.6s}" +
+            "@keyframes m{50%{transform:translateY(-14px)}}#sky{font-size:60px;position:absolute;top:16px;right:24px}#t{padding:16px;text-align:center}</style>" +
+            "<div id=s><div id=sky></div><div id=a></div></div><div id=t></div>"
+        web.setWebViewClient(object : android.webkit.WebViewClient() {
+            override fun onPageFinished(v: WebView?, url: String?) { scene(0) }
+        })
+        web.loadDataWithBaseURL(null, page, "text/html", "utf-8", null)
+    }
+    private fun scene(i: Int) {
+        val o = scenes?.optJSONObject(i) ?: return
+        val decor = when (o.optString("decor")) {
+            "nuit" -> "linear-gradient(#0b1033 60%,#14301f 60%)"
+            "fleuve" -> "linear-gradient(#8fd3ff 55%,#1d6fb8 55%)"
+            "village" -> "linear-gradient(#ffd9a0 60%,#b5651d 60%)"
+            else -> "linear-gradient(#7ecbff 60%,#4c9a3f 60%)"
+        }
+        val sky = if (o.optString("decor") == "nuit") "🌙" else "☀️"
+        val persos = o.optJSONArray("persos") ?: JSONArray()
+        val actors = (0 until persos.length()).joinToString("") {
+            val n = persos.optString(it)
+            "<span class='${if (n == o.optString("qui")) "on" else ""}'>${faces[n] ?: "🙂"}</span>"
+        }
+        val text = o.optString("texte")
+        web.evaluateJavascript("s.style.background='$decor';sky.textContent='$sky';a.innerHTML=${JSONObject.quote(actors)};t.textContent=${JSONObject.quote(text)}", null)
+        voice?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "scene_$i")
+    }
+
+    /** Transforme les tableaux et titres en vraie mise en page. */
+    private fun rich(t: String): String {
+        val out = StringBuilder(); var table = false
+        for (line in t.split("\n")) {
+            val l = line.trim()
+            if (l.startsWith("|")) {
+                if (!table) { out.append("<table>"); table = true }
+                if (!l.matches(Regex("[|:\\- ]+"))) out.append("<tr><td>" + l.trim('|').split("|").joinToString("</td><td>") { it.trim() } + "</td></tr>")
+            } else {
+                if (table) { out.append("</table>"); table = false }
+                out.append(if (l.startsWith("#")) "<h3>${l.trimStart('#').trim()}</h3>" else "$l<br>")
+            }
+        }
+        return out.toString() + if (table) "</table>" else ""
+    }
+
+    private fun menu(anchor: android.view.View, items: List<Pair<String, () -> Unit>>) {
+        android.app.AlertDialog.Builder(this)
+            .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }.show()
     }
 
     private fun file() = File(filesDir, "studio.txt")
@@ -163,12 +231,15 @@ class StudioActivity : Activity() {
         if (busy) return
         val existing = code()
         val change = !validate && plan.isEmpty() && existing != null && typed.isNotEmpty() && !typed.startsWith("Crée")
-        val build = validate || change
+        val story = Regex("(?i)\\b(histoire|conte)\\b").containsMatchIn(typed)
+        val build = validate || change || story
+        if (story) { plan = ""; request = typed }
         if (validate && plan.isEmpty()) return show("Prépare d'abord les composants.")
         if (!build && typed.isEmpty() && image == null) return
         if (!build) request = if (plan.isEmpty()) typed.ifEmpty { "Décris cette image." }
             else "$request\nPlan actuel :\n$plan\nMon avis : $typed"
-        val question = if (change) "Création actuelle :\n```html\n$existing```\nMon avis : $typed\nCONSTRUIS la version améliorée."
+        val question = if (story) "$typed\nRaconte-la : réponds uniquement par le bloc ```story."
+            else if (change) "Création actuelle :\n```html\n$existing```\nMon avis : $typed\nCONSTRUIS la version améliorée."
             else if (build) "$request\n$plan\n$typed\nPlan validé. CONSTRUIS maintenant."
             else "$request\nPRÉPARE seulement : aucune construction. Une ligne par composant : PIECE: nom | rôle et matériel. Puis les étapes."
         val keys = names.mapNotNull { Store.get(this).getString(it, "")?.takeIf { k -> k.isNotBlank() } }
@@ -193,7 +264,7 @@ class StudioActivity : Activity() {
 
     private fun ask(keys: List<String>, question: String, picture: String?): Pair<Boolean, String> {
         val system = "Réponds en français simple. Si on demande de créer quelque chose (3D, jeu, page, schéma) : " +
-            "suis la consigne PRÉPARE ou CONSTRUIS. Sois pratique : montre et fais essayer au lieu de seulement expliquer. Pour une histoire : scènes dessinées en SVG animé, texte sous chaque scène, boutons Précédent et Suivant. Pour une leçon : une manipulation interactive. Termine PRÉPARE par une proposition concrète. Tu peux créer 3D, jeux, affiches, sites, logos SVG, schémas, outils et documents, avec un design soigné et responsive. Pour CONSTRUIS : explique, puis UN bloc ```html complet et court. " +
+            "suis la consigne PRÉPARE ou CONSTRUIS. Sois pratique : montre et fais essayer au lieu de seulement expliquer. Peu de texte, des tableaux simples. Pour une histoire, pas de HTML : un bloc ```story contenant ce JSON : {\"scenes\":[{\"decor\":\"jour|nuit|fleuve|village\",\"persos\":[\"lion\",\"tortue\"],\"qui\":\"lion\",\"texte\":\"...\"}]}, 6 à 10 scènes détaillées ; persos parmi lion, lievre, tortue, singe, elephant, crocodile, hyene, oiseau, garcon, fille, vieux, femme. Pour une leçon : une manipulation interactive. Termine PRÉPARE par une proposition concrète. Tu peux créer 3D, jeux, affiches, sites, logos SVG, schémas, outils et documents, avec un design soigné et responsive. Pour CONSTRUIS : explique, puis UN bloc ```html complet et court. " +
             "Pour la 3D, utilise https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js, " +
             "rotation au doigt et zoom à deux doigts codés par toi."
         val content: Any = if (picture == null) question else JSONArray()
@@ -227,14 +298,18 @@ class StudioActivity : Activity() {
     private fun show(answer: String) {
         make.visibility = if (plan.isNotEmpty() && !busy) android.view.View.VISIBLE else android.view.View.GONE
         fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+        scenes = Regex("```story\\s*([\\s\\S]*?)```").find(answer)?.groupValues?.get(1)
+            ?.let { try { JSONObject(it).getJSONArray("scenes") } catch (_: Exception) { null } }
+        if (scenes != null) return play()
+        web.setWebViewClient(android.webkit.WebViewClient())
         val code = Regex("```html\\s*([\\s\\S]*?)```").find(answer)?.groupValues?.get(1)
         val text = answer.replace(Regex("```html[\\s\\S]*?```"), "").replace("**", "").trim()
         val frame = if (code == null) "" else "<iframe sandbox=\"allow-scripts\" srcdoc=\"${esc(code)}\"></iframe>"
         val page = "<meta name=viewport content='width=device-width,initial-scale=1'><style>" +
             "body{background:radial-gradient(circle at top,#0B2A3F,#050B12 60%) fixed;color:#E6F7FF;font:16px/1.6 sans-serif;margin:0}" +
             "iframe{width:100%;height:65vh;border:1px solid #22D3EE;border-radius:20px;background:#fff}" +
-            "div{border:1px solid #1E4E66;box-shadow:0 6px 24px #0008;background:#0B1620;border-radius:20px;padding:16px;margin-top:12px;white-space:pre-wrap}</style>" +
-            frame + pieces(text, ::esc) + "<div>" + esc(text) + "</div>"
+            "div{border:1px solid #1E4E66;box-shadow:0 6px 24px #0008;background:#0B1620;border-radius:20px;padding:16px;margin-top:12px;}table{width:100%;border-collapse:collapse;margin:10px 0}td{border:1px solid #2B6B85;padding:8px}tr:first-child{background:#0E3A4A;font-weight:bold}</style>" +
+            frame + pieces(text, ::esc) + "<div>" + rich(esc(text)) + "</div>"
         web.loadDataWithBaseURL(null, page, "text/html", "utf-8", null)
     }
 
