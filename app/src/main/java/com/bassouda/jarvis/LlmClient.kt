@@ -111,9 +111,11 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
     }
 
     private val bad = mutableSetOf<String>()
+    private val limited = mutableSetOf<String>()
+    private val relay = listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")
 
     private fun pickModel(): String {
-        val prefs = listOf("openai/gpt-oss-120b", "qwen/qwen3.6-27b", "openai/gpt-oss-20b")
+        val prefs = listOf("openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b")
         val ids = listModels().filter { it !in bad }
         prefs.firstOrNull { it in ids }?.let { return it }
         ids.firstOrNull { id -> listOf("whisper", "guard", "tts", "orpheus", "compound", "embed").none { id.contains(it) } }?.let { return it }
@@ -143,7 +145,7 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
     // ---------- Vision : regarder une photo ----------
     private fun describeImage(src: String, question: String): String {
         val ids = listModels()
-        val vm = listOf("meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3.6-27b", "meta-llama/llama-4-maverick-17b-128e-instruct")
+        val vm = listOf("meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3.8-27b", "meta-llama/llama-4-maverick-17b-128e-instruct")
             .firstOrNull { it in ids } ?: return "Aucun modèle de vision n'est disponible sur votre compte Groq."
         val bmp = Services.loadBitmap(src, if (src.startsWith("http")) 1 else 2) ?: return "Image introuvable."
         val scale = 1024f / maxOf(bmp.width, bmp.height)
@@ -160,6 +162,7 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
 
     // ---------- Conversation ----------
     fun ask(text: String, onStatus: (String) -> Unit): String {
+        limited.clear()
         history.put(JSONObject().put("role", "user").put("content", text))
         if (model == null) { model = pickModel(); onModel(model!!) }
         selected = selectTools(text)
@@ -173,6 +176,9 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
                 when {
                     code == "tool_use_failed" && toolRetries++ < 2 -> return@repeat
                     isModelError(code, m) && modelRetries++ < 4 -> { bad.add(model!!); model = pickModel(); onModel(model!!); return@repeat }
+                    // Relais : chaque modèle a sa propre limite.
+                    code == "rate_limit_exceeded" && limited.add(model!!) && relay.any { it !in limited } -> {
+                        model = relay.first { it !in limited }; return@repeat }
                     code == "rate_limit_exceeded" && !m.contains("too large", true) && waits++ < 2 -> {
                         val mt = Regex("try again in (?:(\\d+)m)?([\\d.]+)s").find(m)
                         val sec = (mt?.groupValues?.get(1)?.toIntOrNull() ?: 0) * 60 + (mt?.groupValues?.get(2)?.toDoubleOrNull() ?: 99.0)

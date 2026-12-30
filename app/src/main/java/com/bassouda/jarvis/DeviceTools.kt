@@ -197,13 +197,18 @@ class DeviceTools(private val a: Context) {
 
             // ---------- Contrôle de l'écran (accessibilité) ----------
             "read_screen" -> svc { it.dumpScreen() }
-            "click_text" -> svc { if (it.clickText(i.getString("text"))) "OK" else "Texte introuvable à l'écran" }
+            "click_text" -> svc { if (it.clickText(i.getString("text")) || it.smartClick(i.getString("text"))) "OK" else "Texte introuvable à l'écran" }
             "type_text" -> svc { if (it.typeText(i.getString("text"))) "OK" else "Aucun champ de saisie actif" }
             "scroll" -> svc { if (it.scroll(i.optString("direction", "down") != "up")) "OK" else "Rien à défiler" }
             "swipe" -> svc { if (it.swipe(i.getString("direction"), i.optDouble("distance", 0.62).toFloat())) "Geste accepté." else "Geste refusé par Android." }
             "tap_at" -> svc { if (it.tap(i.getDouble("x").toFloat(), i.getDouble("y").toFloat())) "Toucher accepté." else "Coordonnées hors écran ou geste refusé." }
             "long_press" -> svc { if (it.longPress(i.getDouble("x").toFloat(), i.getDouble("y").toFloat())) "Appui long accepté." else "Coordonnées hors écran ou geste refusé." }
             "drag" -> svc { if (it.drag(i.getDouble("start_x").toFloat(), i.getDouble("start_y").toFloat(), i.getDouble("end_x").toFloat(), i.getDouble("end_y").toFloat())) "Glissement accepté." else "Coordonnées hors écran ou geste refusé." }
+            "long_click_text" -> svc { if (it.smartClick(i.getString("text"), true)) "OK" else "Appui long impossible." }
+            "double_tap_text" -> svc { if (it.doubleTapText(i.getString("text"))) "OK" else "Texte introuvable." }
+            "scroll_to" -> svc { if (it.scrollTo(i.getString("text"))) "OK" else "Je ne l'ai pas trouvé en défilant." }
+            "clear_text" -> svc { if (it.clearText()) "OK" else "Aucun champ actif." }
+            "enter" -> svc { if (it.pressEnter()) "OK" else "Impossible de valider ici." }
             "press" -> svc { if (it.global(i.getString("button"))) "OK" else "Bouton inconnu" }
             "wait" -> { Thread.sleep(i.optLong("ms", 1000).coerceIn(200, 5000)); "OK" }
             else -> "Outil inconnu : $name"

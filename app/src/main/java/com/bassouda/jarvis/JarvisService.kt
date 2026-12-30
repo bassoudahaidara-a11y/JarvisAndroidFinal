@@ -197,6 +197,7 @@ class JarvisService : Service() {
                             }
                         }
                         override fun onDone(id: String?) {
+                            if (id?.startsWith("suite_") == true) return
                             handler.post {
                                 speaking = false
                                 continuousMic?.setMuted(false)
@@ -671,7 +672,21 @@ class JarvisService : Service() {
             }
             (getSystemService(Context.AUDIO_SERVICE) as AudioManager).requestAudioFocus(focusReq)
             val utteranceId = "bassouda_speech_${System.currentTimeMillis()}"
-            val rc = engine.speak(sp, TextToSpeech.QUEUE_FLUSH, speechParams, utteranceId)
+            val parts = mutableListOf<String>()
+            var rest = sp
+            while (rest.length > 3000) {
+                var cut = rest.lastIndexOfAny(charArrayOf('.', '!', '?', '\n'), 3000)
+                if (cut < 500) cut = rest.lastIndexOf(' ', 3000)
+                if (cut < 500) cut = 2999
+                parts += rest.substring(0, cut + 1); rest = rest.substring(cut + 1)
+            }
+            parts += rest
+            var rc = TextToSpeech.SUCCESS
+            for ((index, part) in parts.withIndex()) {
+                val id = if (index == parts.lastIndex) utteranceId else "suite_$index"
+                val mode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                if (engine.speak(part, mode, speechParams, id) != TextToSpeech.SUCCESS) rc = TextToSpeech.ERROR
+            }
             if (rc != TextToSpeech.SUCCESS) {
                 speaking = false
                 Bus.speaking = false
@@ -801,7 +816,7 @@ class JarvisService : Service() {
                 val c = client
                 if (c != null && isOnline()) {
                     // L'heure et la date réelles du téléphone sont des fonctions locales déterministes.
-                    val deviceAnswer = LocalBrain.quickDevice(cmd, t)
+                    val deviceAnswer = studio(cmd) ?: LocalBrain.quickDevice(cmd, t)
                     if (deviceAnswer != null) deviceAnswer else {
                         // Toutes les autres questions passent à Groq ; pas de filtrage par mots-clés.
                         val onlineAnswer = c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
@@ -855,6 +870,17 @@ class JarvisService : Service() {
         }
     }
 
+    /** « Crée une maison en 3D » ouvre le Studio avant toute construction. */
+    private fun studio(cmd: String): String? {
+        val c = FrenchRepair.plain(cmd)
+        if (!Regex("""^(?:jarvis )?(?:cree|creer|modelise|fabrique|construis|dessine)\b.*\b(3d|jeu|page|html|maquette|modele|site)\b""").containsMatchIn(c)) return null
+        return try {
+            startActivity(android.content.Intent(this, StudioActivity::class.java)
+                .putExtra("demande", cmd).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            "J'ouvre le Studio. Regardez les composants, puis validez ou donnez votre avis."
+        } catch (_: Exception) { "Ouvrez l'icône Jarvis Studio." }
+    }
+
     private fun reply(t: String) {
         val p = TextClean.plain(t)
         if (p.isBlank()) { handler.post { afterSpeech() }; return }
@@ -862,6 +888,6 @@ class JarvisService : Service() {
             if (cardsThisTurn == 0) { cardsThisTurn++; Bus.post(Ev.Card("CALCUL", p, true)) }
         } else Bus.post(Ev.Msg(t, false))
         handler.post { overlayShow(p, false, false) }
-        speak(TextClean.speech(t).take(900))
+        speak(TextClean.speech(t))
     }
 }
