@@ -16,7 +16,7 @@ import javax.net.ssl.SSLException
  * Client Groq (rapide). Optimisé pour la vitesse : modèle mémorisé, seulement les outils utiles à chaque demande,
  * historique court. Auto-réparation : modèle remplacé s'il disparaît, attente si limite, nouvel essai si un outil est mal appelé.
  */
-class LlmClient(private val key: String, private val tools: DeviceTools, private var model: String?, private val onModel: (String) -> Unit) {
+class LlmClient(private var key: String, private val tools: DeviceTools, private var model: String?, private val onModel: (String) -> Unit) {
     companion object {
         const val SYSTEM = "Tu es Bassouda, l'assistant personnel créé par Bassouda Haïdara. Tu contrôles son téléphone Android. " +
             "Ne parle jamais spontanément de ton créateur. Si l'utilisateur demande explicitement qui t'a créé, réponds simplement : J'ai été créé par Bassouda Haïdara. " +
@@ -111,6 +111,16 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
     }
 
     private val bad = mutableSetOf<String>()
+    var spareKeys: List<String> = emptyList()
+    private var tried = 0
+
+    /** Passe à la clé suivante quand la clé actuelle est épuisée ou refusée. */
+    private fun nextKey(): Boolean {
+        if (tried >= spareKeys.size) return false
+        val all = spareKeys + key
+        key = all.first(); spareKeys = all.drop(1); tried++; limited.clear()
+        return true
+    }
     private val limited = mutableSetOf<String>()
     private val relay = listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")
 
@@ -162,7 +172,7 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
 
     // ---------- Conversation ----------
     fun ask(text: String, onStatus: (String) -> Unit): String {
-        limited.clear()
+        limited.clear(); tried = 0
         history.put(JSONObject().put("role", "user").put("content", text))
         if (model == null) { model = pickModel(); onModel(model!!) }
         selected = selectTools(text)
@@ -176,9 +186,11 @@ class LlmClient(private val key: String, private val tools: DeviceTools, private
                 when {
                     code == "tool_use_failed" && toolRetries++ < 2 -> return@repeat
                     isModelError(code, m) && modelRetries++ < 4 -> { bad.add(model!!); model = pickModel(); onModel(model!!); return@repeat }
+                    code == "invalid_api_key" && nextKey() -> return@repeat
                     // Relais : chaque modèle a sa propre limite.
                     code == "rate_limit_exceeded" && limited.add(model!!) && relay.any { it !in limited } -> {
                         model = relay.first { it !in limited }; return@repeat }
+                    code == "rate_limit_exceeded" && !m.contains("too large", true) && nextKey() -> return@repeat
                     code == "rate_limit_exceeded" && !m.contains("too large", true) && waits++ < 2 -> {
                         val mt = Regex("try again in (?:(\\d+)m)?([\\d.]+)s").find(m)
                         val sec = (mt?.groupValues?.get(1)?.toIntOrNull() ?: 0) * 60 + (mt?.groupValues?.get(2)?.toDoubleOrNull() ?: 99.0)

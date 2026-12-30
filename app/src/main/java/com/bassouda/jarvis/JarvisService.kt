@@ -330,6 +330,7 @@ class JarvisService : Service() {
         val key = prefs.getString("groq_key", "") ?: ""
         client = if (key.isBlank()) null
                  else LlmClient(key, t, prefs.getString("groq_model", null)) { m -> prefs.edit().putString("groq_model", m).apply() }
+                     .also { it.spareKeys = listOf("groq_key2", "groq_key3").mapNotNull { n -> prefs.getString(n, "")?.takeIf { k -> k.isNotBlank() } } }
     }
 
     private fun applySettings() {
