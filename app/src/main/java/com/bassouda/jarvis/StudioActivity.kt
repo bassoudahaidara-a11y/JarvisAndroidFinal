@@ -67,13 +67,13 @@ class StudioActivity : Activity() {
             addView(button("⋯") { menu(it, listOf(
                 "Nouveau" to { reset() }, "Annuler" to { undo() }, "Écouter / rejouer" to { listen() },
                 "Silence" to { voice?.stop(); Unit }, "Voir le code" to { showCode() }, "Copier le code" to { copy() },
-                "Partager" to { share() }, "Mes clés" to { keys() })) })
+                "Partager" to { share() }, "Mes créations" to { gallery() }, "Enregistrer le fichier" to { export() }, "Mes clés" to { keys() })) })
         }
         val bar = LinearLayout(this).apply {
             setGravity(android.view.Gravity.CENTER_VERTICAL)
             addView(button("＋") { v ->
-                val kinds = listOf("Histoire", "Leçon animée", "Objet 3D", "Jeu", "Affiche", "Site web", "Logo")
-                menu(v, listOf<Pair<String, () -> Unit>>("Ajouter une image" to {
+                val kinds = listOf("Histoire", "Leçon animée", "Objet 3D", "Jeu", "Affiche", "Site web", "Logo", "Application", "Calculatrice", "Exposé", "Schéma", "Menu ou flyer", "CV")
+                menu(v, listOf<Pair<String, () -> Unit>>("Mes créations" to { gallery() }, "Ajouter une image" to {
                     startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 1)
                 }) + kinds.map { kind -> kind to { plan = ""; input.setText("Crée : $kind, "); input.setSelection(input.text.length) } })
             })
@@ -94,6 +94,11 @@ class StudioActivity : Activity() {
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         super.onActivityResult(request, result, data)
         val uri = data?.data ?: return
+        if (request == 2) {
+            try { contentResolver.openOutputStream(uri)?.use { it.write(code().orEmpty().toByteArray()) }; toast("Fichier enregistré.") }
+            catch (_: Exception) { toast("Enregistrement impossible.") }
+            return
+        }
         try {
             val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, size) }
@@ -179,6 +184,25 @@ class StudioActivity : Activity() {
             .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }.show()
     }
 
+    private fun folder() = File(filesDir, "creations").apply { mkdirs() }
+    private fun archive(question: String, answer: String) {
+        val title = input.tag as? String ?: question
+        val name = title.replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim().take(40)
+        File(folder(), "$name ${System.currentTimeMillis() % 100000}.txt").writeText(answer)
+    }
+    private fun gallery() {
+        val all = folder().listFiles()?.sortedByDescending { it.lastModified() }.orEmpty()
+        if (all.isEmpty()) return toast("Aucune création pour le moment.")
+        menu(web, all.take(30).map { f -> f.nameWithoutExtension.substringBeforeLast(' ') to {
+            if (!busy) { plan = ""; f.copyTo(file(), true); show(saved()) }
+        } })
+    }
+    private fun export() {
+        if (code() == null) return toast("Aucune page à enregistrer.")
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("text/html").putExtra(Intent.EXTRA_TITLE, "creation-jarvis.html"), 2)
+    }
+
     private fun file() = File(filesDir, "studio.txt")
     private fun old() = File(filesDir, "studio_old.txt")
     private fun saved() = if (file().exists()) file().readText() else "Rien à montrer pour le moment."
@@ -229,6 +253,7 @@ class StudioActivity : Activity() {
     private fun create(validate: Boolean) {
         val typed = input.text.toString().trim()
         if (busy) return
+        if (typed.isNotEmpty()) input.tag = typed
         val existing = code()
         val change = !validate && plan.isEmpty() && existing != null && typed.isNotEmpty() && !typed.startsWith("Crée")
         val story = Regex("(?i)\\b(histoire|conte)\\b").containsMatchIn(typed)
@@ -255,6 +280,7 @@ class StudioActivity : Activity() {
                 if (answer.first) {
                     if (build && file().exists()) file().copyTo(old(), true)
                     if (build || existing == null) file().writeText(answer.second)
+                    if (build) archive(question, answer.second)
                     plan = if (build) "" else answer.second
                 }
                 show(answer.second)
@@ -264,7 +290,7 @@ class StudioActivity : Activity() {
 
     private fun ask(keys: List<String>, question: String, picture: String?): Pair<Boolean, String> {
         val system = "Réponds en français simple. Si on demande de créer quelque chose (3D, jeu, page, schéma) : " +
-            "suis la consigne PRÉPARE ou CONSTRUIS. Sois pratique : montre et fais essayer au lieu de seulement expliquer. Peu de texte, des tableaux simples. Pour une histoire, pas de HTML : un bloc ```story contenant ce JSON : {\"scenes\":[{\"decor\":\"jour|nuit|fleuve|village\",\"persos\":[\"lion\",\"tortue\"],\"qui\":\"lion\",\"texte\":\"...\"}]}, 6 à 10 scènes détaillées ; persos parmi lion, lievre, tortue, singe, elephant, crocodile, hyene, oiseau, garcon, fille, vieux, femme. Pour une leçon : une manipulation interactive. Termine PRÉPARE par une proposition concrète. Tu peux créer 3D, jeux, affiches, sites, logos SVG, schémas, outils et documents, avec un design soigné et responsive. Pour CONSTRUIS : explique, puis UN bloc ```html complet et court. " +
+            "suis la consigne PRÉPARE ou CONSTRUIS. Choisis toi-même la meilleure forme pour la demande. Toute création doit être complète, fonctionnelle au doigt, animée quand utile, avec un design moderne (dégradés, ombres, coins arrondis) et des dessins détaillés en SVG ou canvas, jamais des traits en texte. Sois pratique : montre et fais essayer au lieu de seulement expliquer. Peu de texte, des tableaux simples. Pour une histoire, pas de HTML : un bloc ```story contenant ce JSON : {\"scenes\":[{\"decor\":\"jour|nuit|fleuve|village\",\"persos\":[\"lion\",\"tortue\"],\"qui\":\"lion\",\"texte\":\"...\"}]}, 6 à 10 scènes détaillées ; persos parmi lion, lievre, tortue, singe, elephant, crocodile, hyene, oiseau, garcon, fille, vieux, femme. Pour une leçon : une manipulation interactive. Termine PRÉPARE par une proposition concrète. Tu peux créer 3D, jeux, affiches, sites, logos SVG, schémas, outils et documents, avec un design soigné et responsive. Pour CONSTRUIS : explique, puis UN bloc ```html complet et court. " +
             "Pour la 3D, utilise https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js, " +
             "rotation au doigt et zoom à deux doigts codés par toi."
         val content: Any = if (picture == null) question else JSONArray()
@@ -288,7 +314,8 @@ class StudioActivity : Activity() {
                 val json = JSONObject(c.inputStream.bufferedReader().readText())
                 return true to json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
             }
-            error = "Erreur Groq $status. Si c'est 429, attends un peu."
+            val why = try { JSONObject(c.errorStream.bufferedReader().readText()).getJSONObject("error").getString("message") } catch (_: Exception) { "" }
+            error = "Erreur Groq $status. ${why.take(200)}"
         } catch (_: Exception) {
             error = "Connexion impossible."
         }
@@ -298,6 +325,9 @@ class StudioActivity : Activity() {
     private fun show(answer: String) {
         make.visibility = if (plan.isNotEmpty() && !busy) android.view.View.VISIBLE else android.view.View.GONE
         fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+        val answer = answer.replace(Regex("<think>[\\s\\S]*?</think>"), "").let {
+            if (it.split("```").size % 2 == 0) it + "\n```" else it
+        }
         scenes = Regex("```story\\s*([\\s\\S]*?)```").find(answer)?.groupValues?.get(1)
             ?.let { try { JSONObject(it).getJSONArray("scenes") } catch (_: Exception) { null } }
         if (scenes != null) return play()

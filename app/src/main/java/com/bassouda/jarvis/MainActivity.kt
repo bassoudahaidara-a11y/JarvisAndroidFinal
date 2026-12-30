@@ -44,7 +44,7 @@ import java.util.concurrent.TimeUnit
  * les réglages, et le cœur de l'orbe qui active le mode vocal permanent.
  */
 class MainActivity : Activity() {
-    private val bg = Color.rgb(2, 10, 12)
+    private val bg = Color.rgb(7, 11, 24)
     private lateinit var prefs: SharedPreferences
     private lateinit var feed: LinearLayout
     private lateinit var scroll: ScrollView
@@ -164,12 +164,15 @@ class MainActivity : Activity() {
     }
 
     private fun capsule(fill: Int, stroke: Int, sw: Float = 1.2f) = GradientDrawable().apply {
-        cornerRadius = dp(200).toFloat(); setColor(fill)
+        cornerRadius = dp(200).toFloat()
+        orientation = GradientDrawable.Orientation.TL_BR
+        colors = intArrayOf(fill, if (Color.alpha(fill) == 255) Color.rgb(99, 102, 241) else Color.argb(Color.alpha(fill), 30, 27, 75))
         setStroke((sw * resources.displayMetrics.density).toInt().coerceAtLeast(1), stroke)
     }
 
     private fun bubbleShape(fill: Int, stroke: Int) = GradientDrawable().apply {
-        cornerRadius = dp(22).toFloat(); setColor(fill); setStroke(dp(1), stroke)
+        cornerRadius = dp(26).toFloat(); orientation = GradientDrawable.Orientation.TL_BR
+        colors = intArrayOf(fill, Color.argb(Color.alpha(fill), 30, 27, 75)); setStroke(dp(1), stroke)
     }
 
     private fun clipCapsule(v: View) {
@@ -406,6 +409,7 @@ class MainActivity : Activity() {
         })
 
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(6)) }
+        actions.addView(chip("✦ STUDIO", true) { launch(Intent(this, StudioActivity::class.java)) })
         actions.addView(chip("CLÉ API") { showKeyScreen() })
         actions.addView(chip("TEST") { prefs.edit().putBoolean("setup_done", true).apply(); showMain(); JarvisService.instance?.diagnose() })
         box.addView(actions)
