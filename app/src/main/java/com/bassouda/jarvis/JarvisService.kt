@@ -874,11 +874,11 @@ class JarvisService : Service() {
     /** « Crée une maison en 3D » ouvre le Studio avant toute construction. */
     private fun studio(cmd: String): String? {
         val c = FrenchRepair.plain(cmd)
-        if (!Regex("""^(?:jarvis )?(?:cree|creer|modelise|fabrique|construis|dessine)\b.*\b(3d|jeu|page|html|maquette|modele|site)\b""").containsMatchIn(c)) return null
+        if (!Regex("""^(?:jarvis )?(?:cree|creer|modelise|fabrique|construis|dessine|raconte|montre)\b.*\b(3d|jeu|page|html|maquette|modele|site|histoire|conte|mur|maison|construire)\b""").containsMatchIn(c) && !BambaraStories.wants(cmd)) return null
         return try {
             startActivity(android.content.Intent(this, StudioActivity::class.java)
                 .putExtra("demande", cmd).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            "J'ouvre le Studio. Regardez les composants, puis validez ou donnez votre avis."
+            "J'ouvre le Studio."
         } catch (_: Exception) { "Ouvrez l'icône Jarvis Studio." }
     }
 

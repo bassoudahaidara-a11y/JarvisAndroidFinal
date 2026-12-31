@@ -55,12 +55,12 @@ class StudioActivity : Activity() {
             override fun onStart(id: String?) {}
             @Deprecated("Deprecated in Java") override fun onError(id: String?) {}
             override fun onDone(id: String?) {
-                val next = id?.removePrefix("scene_")?.toIntOrNull()?.plus(1) ?: return
-                runOnUiThread { scene(next) }
+                val done = id?.removePrefix("scene_")?.toIntOrNull() ?: return
+                runOnUiThread { advance(done) }
             }
         })
         val title = TextView(this).apply {
-            text = "✦ Studio"; textSize = 20f; setTextColor(Color.parseColor("#67E8F9")); setPadding(12, 0, 0, 0)
+            text = "J.A.R.V.I.S. · STUDIO"; textSize = 17f; typeface = android.graphics.Typeface.MONOSPACE; setTextColor(Color.parseColor("#2BE0E8")); setPadding(12, 0, 0, 0)
         }
         val top = LinearLayout(this).apply {
             setGravity(android.view.Gravity.CENTER_VERTICAL)
@@ -79,13 +79,21 @@ class StudioActivity : Activity() {
                 }) + kinds.map { kind -> kind to { plan = ""; input.setText("Crée : $kind, "); input.setSelection(input.text.length) } })
             })
             addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(button("🎤") {
+                voice?.stop(); scenes = null
+                try { startActivityForResult(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fr-FR"), 3) }
+                catch (_: Exception) { toast("Micro indisponible.") }
+            })
             addView(button("➤") { create(false) })
         }
         setContentView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#050B12"))
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#070B18"))
             fitsSystemWindows = true; setPadding(16, 16, 16, 16)
             addView(top); addView(web, LinearLayout.LayoutParams(-1, 0, 1f)); addView(make); addView(bar)
         })
+        controls = listOf(top, bar)
+        web.setOnTouchListener { _, _ -> if (scenes != null) peek(); false }
         val saved = File(filesDir, "studio.txt")
         show(if (saved.exists()) saved.readText() else "Que voulez-vous voir ? Écrivez votre idée, puis touchez ➤.")
         if (!saved.exists()) tools()
@@ -95,6 +103,10 @@ class StudioActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         super.onActivityResult(request, result, data)
+        if (request == 3) {
+            data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { input.setText(it); create(false) }
+            return
+        }
         val uri = data?.data ?: return
         if (request == 2) {
             try { contentResolver.openOutputStream(uri)?.use { it.write(code().orEmpty().toByteArray()) }; toast("Fichier enregistré.") }
@@ -129,25 +141,78 @@ class StudioActivity : Activity() {
     }
 
     private var scenes: JSONArray? = null
+    private var materials = JSONArray()
+    private var building = false
+    private var current = -1
+    private var bambara = false
+    private var controls = listOf<android.view.View>()
+    private val hide = Runnable { controls.forEach { it.visibility = android.view.View.GONE } }
     private val faces = mapOf("lion" to "🦁", "lievre" to "🐇", "tortue" to "🐢", "singe" to "🐒", "elephant" to "🐘",
         "crocodile" to "🐊", "hyene" to "🐕", "oiseau" to "🐦", "garcon" to "👦🏾", "fille" to "👧🏾", "vieux" to "👴🏾", "femme" to "👩🏾")
 
-    /** Lecteur automatique : chaque scène avance quand la voix a fini. */
+    /** Lit les scènes, même si la réponse de Groq a été coupée. */
+    private fun read(answer: String): Boolean {
+        val block = Regex("```(story|demo)").find(answer) ?: return false
+        val json = answer.substring(block.range.last + 1).substringBefore("```")
+        fun list(key: String): JSONArray {
+            val out = JSONArray()
+            val start = Regex("\"$key\"\\s*:\\s*\\[").find(json) ?: return out
+            val tokens = org.json.JSONTokener(json.substring(start.range.last + 1))
+            try {
+                while (true) {
+                    val c = tokens.nextClean()
+                    if (c == ',') continue
+                    if (c != '{') break
+                    tokens.back(); out.put(tokens.nextValue())
+                }
+            } catch (_: Exception) { }
+            return out
+        }
+        building = block.groupValues[1] == "demo"
+        materials = list("materiels")
+        val found = list(if (building) "etapes" else "scenes")
+        scenes = if (found.length() > 0) found else null
+        return scenes != null
+    }
+
+    private fun peek() {
+        web.removeCallbacks(hide)
+        controls.forEach { it.visibility = android.view.View.VISIBLE }
+        web.postDelayed(hide, 4000)
+    }
+
     private fun play() {
-        voice?.stop()
-        val page = "<meta name=viewport content='width=device-width,initial-scale=1'><style>body{margin:0;background:#050B12;color:#fff;font:19px/1.5 sans-serif}" +
+        voice?.stop(); current = -1
+        peek()
+        val story = "<meta name=viewport content='width=device-width,initial-scale=1'><style>body{margin:0;background:#070B18;color:#fff;font:19px/1.5 sans-serif}" +
             "#s{height:62vh;position:relative;border-radius:24px;overflow:hidden;transition:background 1s}" +
             "#a{position:absolute;bottom:8%;width:100%;display:flex;justify-content:space-evenly;align-items:flex-end}" +
             "span{font-size:84px;transition:transform .4s;animation:m 2s ease-in-out infinite}.on{font-size:112px;animation-duration:.6s}" +
             "@keyframes m{50%{transform:translateY(-14px)}}#sky{font-size:60px;position:absolute;top:16px;right:24px}#t{padding:16px;text-align:center}</style>" +
             "<div id=s><div id=sky></div><div id=a></div></div><div id=t></div>"
+        val data = JSONObject().put("m", materials).put("e", scenes).toString().replace("<", "\\u003c")
+        val page = if (!building) story else """<meta name=viewport content='width=device-width,initial-scale=1'>
+<style>body{margin:0;background:#070B18;color:#EAF8FF;font:17px/1.5 sans-serif}svg{width:100%;background:linear-gradient(#bfe6ff 88%,#8a6a45 88%);border-radius:22px}
+.new{animation:d .8s ease-out}@keyframes d{from{opacity:0;transform:translateY(-60px)}}h3{color:#67E8F9;margin:10px 4px}
+.m{display:inline-block;border:1px solid #2B6B85;border-radius:14px;padding:6px 10px;margin:4px;background:#0E2334}p{margin:4px}</style>
+<svg id=v viewBox='0 0 400 300'></svg><h3 id=h></h3><p id=t></p><h3>Matériaux</h3><div id=m></div>
+<script>const D=$data;const safe=x=>String(x||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+m.innerHTML=D.m.map(a=>"<span class=m><b>"+safe(a.nom)+"</b> × "+safe(a.quantite)+"<br>"+safe(a.role)+"</span>").join('');
+function step(i){v.innerHTML=D.e.slice(0,i+1).map((e,k)=>"<g class='"+(k==i?'new':'')+"'>"+String(e.svg||'').replace(/<script|<foreignObject|<image|on\w+=/gi,'')+"</g>").join('');
+h.textContent=(i+1)+' / '+D.e.length+' · '+(D.e[i].titre||'');t.textContent=D.e[i].texte||''}</script>"""
         web.setWebViewClient(object : android.webkit.WebViewClient() {
             override fun onPageFinished(v: WebView?, url: String?) { scene(0) }
         })
         web.loadDataWithBaseURL(null, page, "text/html", "utf-8", null)
     }
+
+    private fun advance(done: Int) { if (done == current) scene(done + 1) }
+
     private fun scene(i: Int) {
         val o = scenes?.optJSONObject(i) ?: return
+        current = i
+        val text = o.optString("texte")
+        if (building) web.evaluateJavascript("step($i)", null) else {
         val decor = when (o.optString("decor")) {
             "nuit" -> "linear-gradient(#0b1033 60%,#14301f 60%)"
             "fleuve" -> "linear-gradient(#8fd3ff 55%,#1d6fb8 55%)"
@@ -160,9 +225,17 @@ class StudioActivity : Activity() {
             val n = persos.optString(it)
             "<span class='${if (n == o.optString("qui")) "on" else ""}'>${faces[n] ?: "🙂"}</span>"
         }
-        val text = o.optString("texte")
         web.evaluateJavascript("s.style.background='$decor';sky.textContent='$sky';a.innerHTML=${JSONObject.quote(actors)};t.textContent=${JSONObject.quote(text)}", null)
-        voice?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "scene_$i")
+        }
+        voice?.speak(if (bambara) BambaraStories.forFrenchVoice(text) else text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "scene_$i")
+        // Si la voix ne répond pas, on avance quand même.
+        val list = scenes
+        web.postDelayed(object : Runnable {
+            override fun run() {
+                if (current != i || scenes !== list) return
+                if (voice?.isSpeaking == true) web.postDelayed(this, 1500) else advance(i)
+            }
+        }, 4000L + text.length * 60L)
     }
 
     /** Transforme les tableaux et titres en vraie mise en page. */
@@ -191,6 +264,17 @@ class StudioActivity : Activity() {
         val title = input.tag as? String ?: question
         val name = title.replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim().take(40)
         File(folder(), "$name ${System.currentTimeMillis() % 100000}.txt").writeText(answer)
+        val page = Regex("```html\\s*([\\s\\S]*?)```").find(answer)?.groupValues?.get(1)
+        try {
+            val values = android.content.ContentValues().apply {
+                put("_display_name", "$name" + if (page != null) ".html" else ".txt")
+                put("mime_type", if (page != null) "text/html" else "text/plain")
+                put("relative_path", "Download/Jarvis")
+            }
+            contentResolver.insert(android.provider.MediaStore.Files.getContentUri("external_primary"), values)?.let { uri ->
+                contentResolver.openOutputStream(uri)?.use { it.write((page ?: answer).toByteArray()) }
+            }
+        } catch (_: Exception) { toast("Copie dans le dossier Jarvis impossible.") }
     }
     private fun gallery() {
         val all = folder().listFiles()?.sortedByDescending { it.lastModified() }.orEmpty()
@@ -220,7 +304,7 @@ class StudioActivity : Activity() {
     private fun showCode() {
         val c = code() ?: return toast("Aucun code.")
         val safe = c.replace("&", "&amp;").replace("<", "&lt;")
-        web.loadDataWithBaseURL(null, "<body style='background:#050B12;color:#7DF9C1'><pre style='white-space:pre-wrap;font-size:12px'>$safe</pre>", "text/html", "utf-8", null)
+        web.loadDataWithBaseURL(null, "<body style='background:#070B18;color:#7DF9C1'><pre style='white-space:pre-wrap;font-size:12px'>$safe</pre>", "text/html", "utf-8", null)
     }
     private fun copy() {
         val c = code() ?: return toast("Aucun code.")
@@ -262,16 +346,27 @@ class StudioActivity : Activity() {
         val typed = input.text.toString().trim()
         if (busy) return
         if (typed.isNotEmpty()) input.tag = typed
+        if (BambaraStories.wants(typed)) {
+            input.setText(""); plan = ""; bambara = true; building = false
+            scenes = BambaraStories.scenes(typed)
+            return play()
+        }
         val existing = code()
         val change = !validate && plan.isEmpty() && existing != null && typed.isNotEmpty() && !typed.startsWith("Crée")
         val story = Regex("(?i)\\b(histoire|conte)\\b").containsMatchIn(typed)
-        val build = validate || change || story
-        if (story) { plan = ""; request = typed }
+        val demo = !story && Regex("(?i)(construi|montre|explique|comment|fabrique|r[eé]par|installe|mur|maison|meuble)").containsMatchIn(typed) &&
+            !Regex("(?i)\\b(jeu|site|affiche|logo|page|application|calculatrice|cv)\\b").containsMatchIn(typed)
+        val previous = saved()
+        val talk = !story && !demo && !validate && plan.isEmpty() && typed.isNotEmpty() && !typed.startsWith("Crée") && "```demo" in previous
+        val build = validate || change || story || demo || talk
+        if (story || demo) { plan = ""; request = typed }
         if (validate && plan.isEmpty()) return show("Prépare d'abord les composants.")
         if (!build && typed.isEmpty() && image == null) return
         if (!build) request = if (plan.isEmpty()) typed.ifEmpty { "Décris cette image." }
             else "$request\nPlan actuel :\n$plan\nMon avis : $typed"
-        val question = if (story) "$typed\nRaconte-la : réponds uniquement par le bloc ```story."
+        val question = if (demo) "$typed\nDémontre-le concrètement : réponds uniquement par le bloc ```demo."
+            else if (talk) "Démonstration actuelle :\n$previous\nJe te dis : $typed\nRéponds-moi en phrases courtes. Seulement si je demande un changement, donne le bloc ```demo corrigé."
+            else if (story) "$typed\nRaconte-la : réponds uniquement par le bloc ```story."
             else if (change) "Création actuelle :\n```html\n$existing```\nMon avis : $typed\nCONSTRUIS la version améliorée."
             else if (build) "$request\n$plan\n$typed\nPlan validé. CONSTRUIS maintenant."
             else "$request\nPRÉPARE seulement : aucune construction. Une ligne par composant : PIECE: nom | rôle et matériel. Puis les étapes."
@@ -287,18 +382,19 @@ class StudioActivity : Activity() {
                 input.setText("")
                 if (answer.first) {
                     if (build && file().exists()) file().copyTo(old(), true)
-                    if (build || existing == null) file().writeText(answer.second)
+                    if ((build || existing == null) && (!talk || "```demo" in answer.second)) file().writeText(answer.second)
                     if (build) archive(question, answer.second)
                     plan = if (build) "" else answer.second
                 }
                 show(answer.second)
+                if (talk && "```demo" !in answer.second) voice?.speak(answer.second.take(3000), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "reponse")
             }
         }.start()
     }
 
     private fun ask(keys: List<String>, question: String, picture: String?): Pair<Boolean, String> {
         val system = "Réponds en français simple. Si on demande de créer quelque chose (3D, jeu, page, schéma) : " +
-            "suis la consigne PRÉPARE ou CONSTRUIS. Choisis toi-même la meilleure forme pour la demande. Toute création doit être complète, fonctionnelle au doigt, animée quand utile, avec un design moderne (dégradés, ombres, coins arrondis) et des dessins détaillés en SVG ou canvas, jamais des traits en texte. Sois pratique : montre et fais essayer au lieu de seulement expliquer. Peu de texte, des tableaux simples. Pour une histoire, pas de HTML : un bloc ```story contenant ce JSON : {\"scenes\":[{\"decor\":\"jour|nuit|fleuve|village\",\"persos\":[\"lion\",\"tortue\"],\"qui\":\"lion\",\"texte\":\"...\"}]}, 6 à 10 scènes détaillées ; persos parmi lion, lievre, tortue, singe, elephant, crocodile, hyene, oiseau, garcon, fille, vieux, femme. Pour une leçon : une manipulation interactive. Termine PRÉPARE par une proposition concrète. Tu peux créer 3D, jeux, affiches, sites, logos SVG, schémas, outils et documents, avec un design soigné et responsive. Pour CONSTRUIS : explique, puis UN bloc ```html complet et court. " +
+            "suis la consigne PRÉPARE ou CONSTRUIS. Bloc ```demo = JSON compact : {\"materiels\":[{\"nom\":\"\",\"quantite\":\"\",\"role\":\"\"}],\"etapes\":[{\"titre\":\"\",\"texte\":\"où je place quoi, comme un artisan\",\"svg\":\"<rect .../>\"}]}. svg = seulement les NOUVEAUX éléments de l'étape, dans un repère 400x300 (sol à y=270), apostrophes pour les attributs, objets réalistes (chaque brique, planche, outil), couleurs et ombres. 6 à 10 étapes. Choisis toi-même la meilleure forme pour la demande. Toute création doit être complète, fonctionnelle au doigt, animée quand utile, avec un design moderne (dégradés, ombres, coins arrondis) et des dessins détaillés en SVG ou canvas, jamais des traits en texte. Sois pratique : montre et fais essayer au lieu de seulement expliquer. Peu de texte, des tableaux simples. Pour une histoire, pas de HTML : un bloc ```story contenant ce JSON : {\"scenes\":[{\"decor\":\"jour|nuit|fleuve|village\",\"persos\":[\"lion\",\"tortue\"],\"qui\":\"lion\",\"texte\":\"...\"}]}, 6 à 10 scènes détaillées ; persos parmi lion, lievre, tortue, singe, elephant, crocodile, hyene, oiseau, garcon, fille, vieux, femme. Pour une leçon : une manipulation interactive. Termine PRÉPARE par une proposition concrète. Tu peux créer 3D, jeux, affiches, sites, logos SVG, schémas, outils et documents, avec un design soigné et responsive. Pour CONSTRUIS : explique, puis UN bloc ```html complet et court. " +
             "Pour la 3D, utilise https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js, " +
             "rotation au doigt et zoom à deux doigts codés par toi."
         val content: Any = if (picture == null) question else JSONArray()
@@ -331,23 +427,25 @@ class StudioActivity : Activity() {
     }
 
     private fun show(answer: String) {
+        web.removeCallbacks(hide)
+        controls.forEach { it.visibility = android.view.View.VISIBLE }
+        bambara = false
         make.visibility = if (plan.isNotEmpty() && !busy) android.view.View.VISIBLE else android.view.View.GONE
         fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
         val answer = answer.replace(Regex("<think>[\\s\\S]*?</think>"), "").let {
             if (it.split("```").size % 2 == 0) it + "\n```" else it
         }
-        scenes = Regex("```story\\s*([\\s\\S]*?)```").find(answer)?.groupValues?.get(1)
-            ?.let { try { JSONObject(it).getJSONArray("scenes") } catch (_: Exception) { null } }
+        if (!read(answer)) scenes = null
         if (scenes != null) return play()
         web.setWebViewClient(android.webkit.WebViewClient())
         val code = Regex("```html\\s*([\\s\\S]*?)```").find(answer)?.groupValues?.get(1)
         val text = answer.replace(Regex("```html[\\s\\S]*?```"), "").replace("**", "").trim()
         val frame = if (code == null) "" else "<iframe sandbox=\"allow-scripts\" srcdoc=\"${esc(code)}\"></iframe>"
         val page = "<meta name=viewport content='width=device-width,initial-scale=1'><style>" +
-            "body{background:radial-gradient(circle at top,#0B2A3F,#050B12 60%) fixed;color:#E6F7FF;font:16px/1.6 sans-serif;margin:0}" +
+            "body{background:radial-gradient(circle at top,#0B2A3F,#070B18 60%) fixed;color:#E6F7FF;font:16px/1.6 sans-serif;margin:0}" +
             "iframe{width:100%;height:65vh;border:1px solid #22D3EE;border-radius:20px;background:#fff}" +
             "div{border:1px solid #1E4E66;box-shadow:0 6px 24px #0008;background:#0B1620;border-radius:20px;padding:16px;margin-top:12px;}table{width:100%;border-collapse:collapse;margin:10px 0}td{border:1px solid #2B6B85;padding:8px}tr:first-child{background:#0E3A4A;font-weight:bold}</style>" +
-            frame + pieces(text, ::esc) + "<div>" + rich(esc(text)) + "</div>"
+            frame + pieces(text, ::esc) + (if (code != null) "<details><summary>Voir l'explication</summary><div>" + rich(esc(text)) + "</div></details>" else "<div>" + rich(esc(text)) + "</div>")
         web.loadDataWithBaseURL(null, page, "text/html", "utf-8", null)
     }
 
