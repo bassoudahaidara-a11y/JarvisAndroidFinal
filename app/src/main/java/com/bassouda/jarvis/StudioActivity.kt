@@ -41,6 +41,7 @@ class StudioActivity : Activity() {
         super.onCreate(state)
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
         }
@@ -65,7 +66,7 @@ class StudioActivity : Activity() {
             setGravity(android.view.Gravity.CENTER_VERTICAL)
             addView(title, LinearLayout.LayoutParams(0, -2, 1f))
             addView(button("⋯") { menu(it, listOf(
-                "Nouveau" to { reset() }, "Annuler" to { undo() }, "Écouter / rejouer" to { listen() },
+                "Mes outils" to { tools() }, "Nouveau" to { reset() }, "Annuler" to { undo() }, "Écouter / rejouer" to { listen() },
                 "Silence" to { voice?.stop(); Unit }, "Voir le code" to { showCode() }, "Copier le code" to { copy() },
                 "Partager" to { share() }, "Mes créations" to { gallery() }, "Enregistrer le fichier" to { export() }, "Mes clés" to { keys() })) })
         }
@@ -87,6 +88,7 @@ class StudioActivity : Activity() {
         })
         val saved = File(filesDir, "studio.txt")
         show(if (saved.exists()) saved.readText() else "Que voulez-vous voir ? Écrivez votre idée, puis touchez ➤.")
+        if (!saved.exists()) tools()
         intent.getStringExtra("demande")?.let { input.setText(it); create(false) }
     }
 
@@ -201,6 +203,12 @@ class StudioActivity : Activity() {
         if (code() == null) return toast("Aucune page à enregistrer.")
         startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType("text/html").putExtra(Intent.EXTRA_TITLE, "creation-jarvis.html"), 2)
+    }
+
+    private fun tools() {
+        voice?.stop(); scenes = null
+        web.setWebViewClient(android.webkit.WebViewClient())
+        web.loadDataWithBaseURL("https://localhost/", assets.open("outils.html").bufferedReader().readText(), "text/html", "utf-8", null)
     }
 
     private fun file() = File(filesDir, "studio.txt")
