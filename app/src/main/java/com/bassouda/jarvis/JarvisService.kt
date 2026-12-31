@@ -873,7 +873,14 @@ class JarvisService : Service() {
 
     /** « Crée une maison en 3D » ouvre le Studio avant toute construction. */
     private fun studio(cmd: String): String? {
-        val c = FrenchRepair.plain(cmd)
+        val c = FrenchRepair.plain(cmd).removePrefix("jarvis ")
+        val show = !BambaraStories.wants(cmd) && !Regex("""\b(histoire|conte|notification|photo|galerie|parametre|reglage|heure|batterie|message|appel|agenda|application)""").containsMatchIn(c) &&
+            Regex("""^(explique|montre|cree|creer|fabrique|construis|dessine|modelise)\b|\bcomment (faire|fabriquer|construire|reparer|ca marche|marche|fonctionne)\b|\b(dernieres|actualites)\b|\bsur internet\b""").containsMatchIn(c)
+        if (show) return try {
+            startActivity(android.content.Intent(this, ExplainActivity::class.java)
+                .putExtra("demande", cmd).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Je vous montre."
+        } catch (_: Exception) { null }
         if (!Regex("""^(?:jarvis )?(?:cree|creer|modelise|fabrique|construis|dessine|raconte|montre)\b.*\b(3d|jeu|page|html|maquette|modele|site|histoire|conte|mur|maison|construire)\b""").containsMatchIn(c) && !BambaraStories.wants(cmd)) return null
         return try {
             startActivity(android.content.Intent(this, StudioActivity::class.java)

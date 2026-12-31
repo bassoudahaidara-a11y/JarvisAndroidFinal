@@ -156,7 +156,8 @@ class MainActivity : Activity() {
     }
 
     private fun root(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setBackgroundColor(bg)
+        orientation = LinearLayout.VERTICAL
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(16, 32, 68), bg, Color.rgb(24, 12, 48)))
         setOnApplyWindowInsetsListener { v, i ->
             val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
             v.setPadding(b.left, b.top, b.right, b.bottom); i

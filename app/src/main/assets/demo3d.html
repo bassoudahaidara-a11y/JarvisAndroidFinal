@@ -1,0 +1,32 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<style>body{margin:0;overflow:hidden;background:radial-gradient(#153a5b,#070b18);color:#fff;font:bold 18px sans-serif}canvas{touch-action:none;display:block}
+#d{position:fixed;top:8px;width:100%;display:flex;gap:6px;justify-content:center}#d i{width:34px;height:34px;border-radius:50%;background:#0e2334;border:1px solid #38bdf8;font:14px/34px sans-serif;text-align:center}#d i.on{background:#0891b2}
+#n{position:fixed;bottom:10px;width:100%;text-align:center;color:#67e8f9}</style><div id=d></div><div id=n></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const E=__DATA__,W=innerWidth,H=innerHeight;
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(45,W/H,.1,200),R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(W,H);document.body.appendChild(R.domElement);
+S.add(new THREE.HemisphereLight(0xffffff,0x223355,.9));const L=new THREE.DirectionalLight(0xffffff,.8);L.position.set(5,9,7);S.add(L);
+S.add(new THREE.GridHelper(14,14,0x1e6b85,0x12303f));
+function geo(f,[x,y,z]){if(f=="sphere")return new THREE.SphereGeometry(.5,32,24).scale(x,y,z);if(f=="cylinder")return new THREE.CylinderGeometry(.5,.5,1,32).scale(x,y,z);
+if(f=="cone")return new THREE.ConeGeometry(.5,1,32).scale(x,y,z);if(f=="torus")return new THREE.TorusGeometry(.4,.1,16,40).scale(x,y,z);return new THREE.BoxGeometry(x,y,z)}
+const parts=E.map(e=>{const g=new THREE.Group();(e.formes||[]).forEach(s=>{const m=new THREE.Mesh(geo(s.f,s.t||[1,1,1]),new THREE.MeshStandardMaterial({color:s.c||"#38bdf8",roughness:.4,metalness:.2}));
+m.position.set(...(s.p||[0,0,0]));m.rotation.set(...(s.r||[0,0,0]).map(v=>v*Math.PI/180));g.add(m)});
+if(e.photo)new THREE.TextureLoader().load(e.photo,t=>{const i=t.image,m=new THREE.Mesh(new THREE.PlaneGeometry(4,4*i.height/i.width),new THREE.MeshBasicMaterial({map:t,side:2}));m.position.set(0,3,0);g.clear();g.add(m);yaw=0});
+S.add(g);return g});
+let cur=0,yaw=.6,pitch=.4,dist=12,born=0,held=false,pts={},pinch=0,sy=0,moved=0;const look=new THREE.Vector3();
+function show(i){cur=(i+E.length)%E.length;born=performance.now();held=false;if(E[cur].photo)yaw=0;
+parts.forEach((g,k)=>g.visible=k==cur);n.textContent=E[cur].nom;[...d.children].forEach((b,k)=>b.className=k==cur?'on':'');document.title=cur}
+E.forEach((e,k)=>{const b=document.createElement('i');b.textContent=k+1;b.onclick=()=>show(k);d.appendChild(b)});
+const el=R.domElement;
+el.onpointerdown=e=>{pts[e.pointerId]=e;held=true;sy=e.clientY;moved=0;el.setPointerCapture(e.pointerId)};
+el.onpointermove=e=>{const o=pts[e.pointerId];if(!o)return;pts[e.pointerId]=e;const a=Object.values(pts);
+if(a.length>1){const k=Math.hypot(a[0].clientX-a[1].clientX,a[0].clientY-a[1].clientY);if(pinch)dist=Math.max(5,Math.min(30,dist*pinch/k));pinch=k;moved=9;return}
+const dx=e.clientX-o.clientX,dy=e.clientY-o.clientY;yaw-=dx*.01;pitch=Math.max(-.2,Math.min(1.4,pitch+dy*.008));moved+=Math.abs(dx)};
+el.onpointerup=el.onpointercancel=e=>{const up=sy-e.clientY;delete pts[e.pointerId];pinch=0;if(moved<40&&Math.abs(up)>120)show(cur+(up>0?1:-1))};
+(function loop(now){requestAnimationFrame(loop);const g=parts[cur],a=E[cur].anim,s=((now||0)-born)/1000;
+g.position.y=Math.max(0,1-s*1.6)*5+(a=="monte"?Math.abs(Math.sin(s*2))*.6:0);if(a=="tourne"&&!held)g.rotation.y+=.02;g.scale.setScalar(a=="bat"?1+.08*Math.sin(s*6):1);
+if(!held&&!E[cur].photo)yaw+=.003;look.set(0,2,0);
+C.position.set(dist*Math.cos(pitch)*Math.sin(yaw),2+dist*Math.sin(pitch),dist*Math.cos(pitch)*Math.cos(yaw));C.lookAt(look);R.render(S,C)})();
+show(0);
+</script>

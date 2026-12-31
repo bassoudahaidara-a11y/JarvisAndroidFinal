@@ -68,5 +68,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".ExplainActivity" android:exported="false" android:configChanges="orientation|screenSize" />
     </application>
 </manifest>

@@ -137,7 +137,7 @@ class StudioActivity : Activity() {
         }
     }
     override fun onDestroy() {
-        voice?.shutdown(); web.destroy(); super.onDestroy()
+        player?.release(); voice?.shutdown(); web.destroy(); super.onDestroy()
     }
 
     private var scenes: JSONArray? = null
@@ -227,13 +227,14 @@ h.textContent=(i+1)+' / '+D.e.length+' · '+(D.e[i].titre||'');t.textContent=D.e
         }
         web.evaluateJavascript("s.style.background='$decor';sky.textContent='$sky';a.innerHTML=${JSONObject.quote(actors)};t.textContent=${JSONObject.quote(text)}", null)
         }
+        if (bambara && playBambara(text, i)) return
         voice?.speak(if (bambara) BambaraStories.forFrenchVoice(text) else text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "scene_$i")
         // Si la voix ne répond pas, on avance quand même.
         val list = scenes
         web.postDelayed(object : Runnable {
             override fun run() {
                 if (current != i || scenes !== list) return
-                if (voice?.isSpeaking == true) web.postDelayed(this, 1500) else advance(i)
+                if (voice?.isSpeaking == true || player?.let { try { it.isPlaying } catch (_: Exception) { false } } == true) web.postDelayed(this, 1500) else advance(i)
             }
         }, 4000L + text.length * 60L)
     }
@@ -293,6 +294,21 @@ h.textContent=(i+1)+' / '+D.e.length+' · '+(D.e[i].titre||'');t.textContent=D.e
         voice?.stop(); scenes = null
         web.setWebViewClient(android.webkit.WebViewClient())
         web.loadDataWithBaseURL("https://localhost/", assets.open("outils.html").bufferedReader().readText(), "text/html", "utf-8", null)
+    }
+
+    private var player: android.media.MediaPlayer? = null
+
+    /** Vraie voix bambara fabriquée à la compilation ; sinon la voix du téléphone. */
+    private fun playBambara(text: String, i: Int): Boolean {
+        player?.release(); player = null
+        val name = java.security.MessageDigest.getInstance("MD5").digest(text.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        return try {
+            val sound = android.media.MediaPlayer()
+            assets.openFd("bam/$name.wav").use { sound.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            sound.setOnCompletionListener { advance(i) }
+            sound.prepare(); sound.start(); player = sound; true
+        } catch (_: Exception) { false }
     }
 
     private fun file() = File(filesDir, "studio.txt")

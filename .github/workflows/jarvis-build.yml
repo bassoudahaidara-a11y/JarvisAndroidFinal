@@ -16,6 +16,12 @@ jobs:
         with: {gradle-version: '8.7'}
       - uses: android-actions/setup-android@v4
         with: {packages: 'platform-tools platforms;android-35 build-tools;35.0.0'}
+      - name: Voix bambara
+        continue-on-error: true
+        run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "transformers<5" scipy
+          python3 tools/voix_bambara.py
       - name: Compiler
         run: |
           set -o pipefail
