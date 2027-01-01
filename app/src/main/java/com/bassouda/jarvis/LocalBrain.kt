@@ -51,6 +51,8 @@ object LocalBrain {
     fun quickDevice(raw: String, t: DeviceTools): String? {
         val body = afterWake(raw)?.takeIf { it.isNotBlank() } ?: raw
         val s = norm(FrenchCommandLanguage.toCommand(body))
+        if ((s.split(" ").size <= 14 && NegationGuard.isNegated(norm(body)) && !s.startsWith("pourquoi")) ||
+            GestureCommands.parse(s) != null) return handleSingle(body, t, online = true)
         val asksTime = FrenchCommandLanguage.isTimeQuestion(s) ||
             s.contains("la date") || s.contains("quelle date")
         val asksDate = Regex("""\b(quel jour|quelle date|on est quel jour|on est le combien|date d aujourd hui)\b""").containsMatchIn(s)
@@ -144,6 +146,13 @@ object LocalBrain {
 
     /** La phrase filtrée ne peut fournir que des réponses scolaires, jamais lancer une action du téléphone. */
     fun handle(raw: String, t: DeviceTools, online: Boolean = false): String? {
+        CodeKnowledge.solve(raw)?.let { return it }
+        StoryMaker.solve(raw)?.let { return it }
+        MathProblems.solve(raw)?.let { return it }
+        ProjectUnderstanding.solve(raw)?.let { return it }
+        MultiCommand.split(raw)?.let { parts ->
+            return parts.joinToString("\n") { handle(it, t, online) ?: "Je n'ai pas compris : $it" }
+        }
         handleSingle(raw, t, online)?.let { return it }
         for (candidate in OfflinePhraseInterpreter.candidates(raw).drop(1)) {
             if (normalize(candidate) == normalize(raw)) continue
@@ -165,6 +174,10 @@ object LocalBrain {
      * Cette voie ne déclenche aucune action sur l'appareil.
      */
     fun handleStudyOnly(raw: String): String? {
+        CodeKnowledge.solve(raw)?.let { return it }
+        StoryMaker.solve(raw)?.let { return it }
+        MathProblems.solve(raw)?.let { return it }
+        ProjectUnderstanding.solve(raw)?.let { return it }
         // Une demande explicite d'exemple ou de formule doit être traitée par
         // la bibliothèque pédagogique avant les moteurs de calcul. Ceux-ci peuvent
         // reconnaître le mot « vitesse » sans disposer des données d'un exercice.
@@ -198,7 +211,7 @@ object LocalBrain {
 
     private fun handleSingle(raw: String, t: DeviceTools, online: Boolean = false): String? {
         val wake = afterWake(raw)
-        val spoken = wake ?: raw
+        val spoken = FollowUp.resolve(FrenchRepair.repair(wake ?: raw))
         val s0 = FrenchCommandLanguage.toCommand(spoken)
         val s = norm(s0)
         val words = s.split(Regex("\\s+")).count { it.isNotBlank() }
@@ -216,6 +229,17 @@ object LocalBrain {
         fun done(r: String, msg: String) = if (r == "C'est fait.") msg else r
         val question = has("pourquoi", "comment ", "c'est quoi", "qu'est", "explique", "definition")
         val off = Regex("""\b(eteins|eteindre|eteint|coupe|couper|arrete|arreter|desactive|desactiver|desactivez|ferme|fermer|stop|enleve|enlever|annule)\b""").containsMatchIn(s)
+
+        if (words <= 14 && !question && NegationGuard.isNegated(norm(spoken))) return "D'accord, je ne fais rien. Si vous voulez une autre action, dites-la seule."
+        GestureCommands.parse(s)?.let { steps ->
+            var last = ""
+            for ((index, step) in steps.withIndex()) {
+                if (index > 0) run("wait", "ms" to 900)
+                last = run(step.tool, *step.args.map { it.key to it.value }.toTypedArray())
+                if (last != "C'est fait." && !last.endsWith("accepté.")) return last
+            }
+            return "C'est fait."
+        }
 
         // --- Conversation courte ---
         if (s.isBlank()) return "J'écoute."

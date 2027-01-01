@@ -44,7 +44,7 @@ import java.util.concurrent.TimeUnit
  * les réglages, et le cœur de l'orbe qui active le mode vocal permanent.
  */
 class MainActivity : Activity() {
-    private val bg = Color.rgb(2, 10, 12)
+    private val bg = Color.rgb(7, 11, 24)
     private lateinit var prefs: SharedPreferences
     private lateinit var feed: LinearLayout
     private lateinit var scroll: ScrollView
@@ -156,7 +156,8 @@ class MainActivity : Activity() {
     }
 
     private fun root(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setBackgroundColor(bg)
+        orientation = LinearLayout.VERTICAL
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(16, 32, 68), bg, Color.rgb(24, 12, 48)))
         setOnApplyWindowInsetsListener { v, i ->
             val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
             v.setPadding(b.left, b.top, b.right, b.bottom); i
@@ -164,12 +165,15 @@ class MainActivity : Activity() {
     }
 
     private fun capsule(fill: Int, stroke: Int, sw: Float = 1.2f) = GradientDrawable().apply {
-        cornerRadius = dp(200).toFloat(); setColor(fill)
+        cornerRadius = dp(200).toFloat()
+        orientation = GradientDrawable.Orientation.TL_BR
+        colors = intArrayOf(fill, if (Color.alpha(fill) == 255) Color.rgb(99, 102, 241) else Color.argb(Color.alpha(fill), 30, 27, 75))
         setStroke((sw * resources.displayMetrics.density).toInt().coerceAtLeast(1), stroke)
     }
 
     private fun bubbleShape(fill: Int, stroke: Int) = GradientDrawable().apply {
-        cornerRadius = dp(22).toFloat(); setColor(fill); setStroke(dp(1), stroke)
+        cornerRadius = dp(26).toFloat(); orientation = GradientDrawable.Orientation.TL_BR
+        colors = intArrayOf(fill, Color.argb(Color.alpha(fill), 30, 27, 75)); setStroke(dp(1), stroke)
     }
 
     private fun clipCapsule(v: View) {
@@ -239,6 +243,9 @@ class MainActivity : Activity() {
         })
         val et = field("gsk_...", true).apply { setText(prefs.getString("groq_key", "") ?: "") }
         box.addView(et)
+        val more = listOf("groq_key2", "groq_key3").mapIndexed { i, n ->
+            field("Clé ${i + 2} (facultative)", true).apply { setText(prefs.getString(n, "") ?: "") }.also { box.addView(it) }
+        }
         box.addView(TextView(this).apply {
             text = "ACTIVER"; gravity = Gravity.CENTER; setTextColor(Color.rgb(2, 20, 24)); textSize = 15f
             typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.2f; background = capsule(CYAN, CYAN)
@@ -246,7 +253,7 @@ class MainActivity : Activity() {
                 val k = et.text.toString().trim()
                 if (!k.startsWith("gsk_") || k.length < 20) Toast.makeText(this@MainActivity, "Clé Groq invalide (elle commence par gsk_)", Toast.LENGTH_LONG).show()
                 else {
-                    prefs.edit().putString("groq_key", k).putBoolean("offline_only", false).remove("groq_model").apply()
+                    prefs.edit().putString("groq_key2", more[0].text.toString().trim()).putString("groq_key3", more[1].text.toString().trim()).putString("groq_key", k).putBoolean("offline_only", false).remove("groq_model").apply()
                     JarvisService.instance?.reloadSettings()
                     if (!prefs.getBoolean("setup_done", false)) showSettings() else showMain()
                 }
@@ -403,6 +410,7 @@ class MainActivity : Activity() {
         })
 
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(6)) }
+        actions.addView(chip("✦ STUDIO", true) { launch(Intent(this, StudioActivity::class.java)) })
         actions.addView(chip("CLÉ API") { showKeyScreen() })
         actions.addView(chip("TEST") { prefs.edit().putBoolean("setup_done", true).apply(); showMain(); JarvisService.instance?.diagnose() })
         box.addView(actions)

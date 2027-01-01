@@ -197,6 +197,7 @@ class JarvisService : Service() {
                             }
                         }
                         override fun onDone(id: String?) {
+                            if (id?.startsWith("suite_") == true) return
                             handler.post {
                                 speaking = false
                                 continuousMic?.setMuted(false)
@@ -329,6 +330,7 @@ class JarvisService : Service() {
         val key = prefs.getString("groq_key", "") ?: ""
         client = if (key.isBlank()) null
                  else LlmClient(key, t, prefs.getString("groq_model", null)) { m -> prefs.edit().putString("groq_model", m).apply() }
+                     .also { it.spareKeys = listOf("groq_key2", "groq_key3").mapNotNull { n -> prefs.getString(n, "")?.takeIf { k -> k.isNotBlank() } } }
     }
 
     private fun applySettings() {
@@ -671,7 +673,21 @@ class JarvisService : Service() {
             }
             (getSystemService(Context.AUDIO_SERVICE) as AudioManager).requestAudioFocus(focusReq)
             val utteranceId = "bassouda_speech_${System.currentTimeMillis()}"
-            val rc = engine.speak(sp, TextToSpeech.QUEUE_FLUSH, speechParams, utteranceId)
+            val parts = mutableListOf<String>()
+            var rest = sp
+            while (rest.length > 3000) {
+                var cut = rest.lastIndexOfAny(charArrayOf('.', '!', '?', '\n'), 3000)
+                if (cut < 500) cut = rest.lastIndexOf(' ', 3000)
+                if (cut < 500) cut = 2999
+                parts += rest.substring(0, cut + 1); rest = rest.substring(cut + 1)
+            }
+            parts += rest
+            var rc = TextToSpeech.SUCCESS
+            for ((index, part) in parts.withIndex()) {
+                val id = if (index == parts.lastIndex) utteranceId else "suite_$index"
+                val mode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                if (engine.speak(part, mode, speechParams, id) != TextToSpeech.SUCCESS) rc = TextToSpeech.ERROR
+            }
             if (rc != TextToSpeech.SUCCESS) {
                 speaking = false
                 Bus.speaking = false
@@ -790,7 +806,7 @@ class JarvisService : Service() {
         if (LocalBrain.isStop(cmd)) { handler.post { stopSpeaking() }; return }
         Bus.thinking = true; Bus.state()
         val bye = LocalBrain.isGoodbye(cmd)
-        val storyAnswer = OfflineStoryLibrary.respond(cmd)
+        val storyAnswer = if (client != null && isOnline()) null else OfflineStoryLibrary.respond(cmd)
         val t = tools
         var learningMode = "offline"
         val answer: String = when {
@@ -800,17 +816,13 @@ class JarvisService : Service() {
             else -> {
                 val c = client
                 if (c != null && isOnline()) {
-                    // L'heure et la date réelles du téléphone sont des fonctions locales déterministes.
-                    val deviceAnswer = LocalBrain.quickDevice(cmd, t)
-                    if (deviceAnswer != null) deviceAnswer else {
-                        // Toutes les autres questions passent à Groq ; pas de filtrage par mots-clés.
-                        val onlineAnswer = c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
-                        if (onlineAnswer.startsWith("Erreur réseau") || onlineAnswer.startsWith("Erreur Groq")) {
-                            LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
-                        } else {
-                            learningMode = "groq"
-                            onlineAnswer
-                        }
+                    val onlineAnswer = studio(cmd) ?: c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
+                    if (onlineAnswer.startsWith("Erreur réseau") || onlineAnswer.startsWith("Erreur Groq")) {
+                        // Secours local, en disant clairement pourquoi.
+                        LocalBrain.handle(cmd, t) ?: onlineAnswer
+                    } else {
+                        learningMode = "groq"
+                        onlineAnswer
                     }
                 } else {
                     // Hors ligne : réutiliser le dernier sujet connu pour comprendre les relances.
@@ -855,6 +867,22 @@ class JarvisService : Service() {
         }
     }
 
+    /** « Crée une maison en 3D » ouvre le Studio avant toute construction. */
+    /** Les demandes de démonstration ouvrent l'écran animé, sans attendre que Groq y pense. */
+    private fun studio(cmd: String): String? {
+        var c = FrenchRepair.plain(cmd)
+        c = c.replace(Regex("""^(?:(?:jarvis|bassouda|stp|svp|s'il te plait|tu peux|peux tu|je veux que tu|je veux|j'aimerais)[ ,]+)+"""), "")
+        if (Regex("""\b(notification|galerie|parametre|reglage|batterie|message|sms|appel|agenda|alarme|minuteur)""").containsMatchIn(c)) return null
+        val wanted = Regex("""^(?:me |m'|nous )?(explique|montre|raconte|cree|creer|fabrique|fabriquer|construis|construire|dessine|dessiner|modelise|comment (faire|fabriquer|construire|on|ca|marche)|pourquoi)""")
+        if (!wanted.containsMatchIn(c)) return null
+        return try {
+            val target = if (BambaraStories.wants(cmd)) StudioActivity::class.java else ExplainActivity::class.java
+            startActivity(android.content.Intent(this, target).putExtra("demande", cmd)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Je vous montre."
+        } catch (_: Exception) { null }
+    }
+
     private fun reply(t: String) {
         val p = TextClean.plain(t)
         if (p.isBlank()) { handler.post { afterSpeech() }; return }
@@ -862,6 +890,6 @@ class JarvisService : Service() {
             if (cardsThisTurn == 0) { cardsThisTurn++; Bus.post(Ev.Card("CALCUL", p, true)) }
         } else Bus.post(Ev.Msg(t, false))
         handler.post { overlayShow(p, false, false) }
-        speak(TextClean.speech(t).take(900))
+        speak(TextClean.speech(t))
     }
 }

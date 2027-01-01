@@ -1,0 +1,26 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<style>body{margin:0;padding:8px;background:linear-gradient(160deg,#0b2a3f,#070b18 60%) fixed;color:#eaf8ff;font:17px sans-serif}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}button,input,textarea{font:inherit;border-radius:16px;border:1px solid #2b6b85;background:#0e2334;color:#fff;padding:14px;box-sizing:border-box}
+.g button{height:105px;background:linear-gradient(135deg,#0891b2,#4c1d95);border:0;font-weight:bold}input,textarea{width:100%;margin:6px 0}
+section{display:none}h2{color:#67e8f9}canvas{background:#fff;border-radius:18px;touch-action:none;width:100%}b.r{display:block;font-size:26px;margin:12px 0}</style>
+<section id=home style=display:block><h2>Que veux-tu faire ?</h2><div class=g>
+<button onclick="go('draw')">🎨<br>Dessiner</button><button onclick="go('sale')">🛒<br>Ma vente</button>
+<button onclick="go('calc')">🧮<br>Calculer</button><button onclick="go('time')">⏱️<br>Minuteur</button>
+<button onclick="go('note')">📝<br>Mes notes</button></div><p>Ces outils marchent sans Internet. Pour créer autre chose, écris ton idée en bas.</p></section>
+<section id=draw><button onclick="go('home')">← Retour</button> <input type=color id=col value="#0891b2" style="width:70px;height:52px"> <button onclick="x.clearRect(0,0,c.width,c.height)">Effacer</button><canvas id=c width=600 height=800></canvas></section>
+<section id=sale><button onclick="go('home')">← Retour</button><h2>Ma vente</h2>
+<input id=pa type=number placeholder="Coût d'un article" oninput=sale()><input id=pv type=number placeholder="Prix de vente" oninput=sale()><input id=q type=number placeholder="Quantité vendue" oninput=sale()><b class=r id=rv></b></section>
+<section id=calc><button onclick="go('home')">← Retour</button><h2>Calculatrice</h2><input id=ex inputmode=text placeholder="Ex : (1500*3)/2" oninput=calc()><b class=r id=rc></b></section>
+<section id=time><button onclick="go('home')">← Retour</button><h2>Minuteur</h2><input id=mn type=number placeholder=Minutes><button onclick=start()>Démarrer</button><b class=r id=rt></b></section>
+<section id=note><button onclick="go('home')">← Retour</button><h2>Mes notes</h2><textarea id=nt rows=14 oninput="localStorage.setItem('notes',this.value)"></textarea></section>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),x=c.getContext('2d');let last,timer;
+function go(i){document.querySelectorAll('section').forEach(s=>s.style.display=s.id==i?'block':'none')}
+const pt=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+c.onpointerdown=e=>{last=pt(e);c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(!c.hasPointerCapture(e.pointerId))return;const p=pt(e);x.strokeStyle=$('col').value;x.lineWidth=8;x.lineCap='round';x.beginPath();x.moveTo(...last);x.lineTo(...p);x.stroke();last=p};
+function sale(){const a=+$('pa').value,v=+$('pv').value,n=+$('q').value;$('rv').textContent='Recette : '+v*n+' — Bénéfice : '+(v-a)*n}
+function calc(){const e=$('ex').value.replace(/,/g,'.');try{$('rc').textContent=/^[\d+\-*\/(). ]+$/.test(e)?'= '+Function('return '+e)():''}catch(_){$('rc').textContent='…'}}
+function start(){clearInterval(timer);let s=Math.round($('mn').value*60);timer=setInterval(()=>{s--;$('rt').textContent=s>0?Math.floor(s/60)+' min '+s%60+' s':'Terminé !';if(s<=0){clearInterval(timer);navigator.vibrate&&navigator.vibrate(1000)}},1000)}
+$('nt').value=localStorage.getItem('notes')||'';
+</script>

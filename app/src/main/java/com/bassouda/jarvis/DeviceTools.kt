@@ -45,6 +45,13 @@ import java.util.concurrent.TimeUnit
 /** Toutes les actions que J.A.R.V.I.S. peut faire sur le téléphone. Les actions sensibles demandent votre autorisation. */
 class DeviceTools(private val a: Context) {
 
+    private fun showDemo(request: String): String = try {
+        val target = if (BambaraStories.wants(request)) StudioActivity::class.java else ExplainActivity::class.java
+        a.startActivity(android.content.Intent(a, target).putExtra("demande", request)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        "Démonstration ouverte à l'écran. Réponds seulement : Je vous montre."
+    } catch (e: Exception) { "Impossible d'ouvrir la démonstration." }
+
     var onImages: ((List<String>) -> Unit)? = null
     var onVideo: ((String) -> Unit)? = null
     var onCode: ((String, String, Uri?) -> Unit)? = null          // carte de code copiable
@@ -66,6 +73,7 @@ class DeviceTools(private val a: Context) {
     fun run(name: String, i: JSONObject): String = try {
         when (name) {
             // ---------- Applications & système ----------
+            "show_demo" -> showDemo(i.getString("demande"))
             "open_app" -> openApp(i.getString("name"))
             "list_apps" -> launchers().joinToString(", ") { it.first }
             "open_url" -> go(Intent(Intent.ACTION_VIEW, Uri.parse(i.getString("url"))))
@@ -197,13 +205,18 @@ class DeviceTools(private val a: Context) {
 
             // ---------- Contrôle de l'écran (accessibilité) ----------
             "read_screen" -> svc { it.dumpScreen() }
-            "click_text" -> svc { if (it.clickText(i.getString("text"))) "OK" else "Texte introuvable à l'écran" }
+            "click_text" -> svc { if (it.clickText(i.getString("text")) || it.smartClick(i.getString("text"))) "OK" else "Texte introuvable à l'écran" }
             "type_text" -> svc { if (it.typeText(i.getString("text"))) "OK" else "Aucun champ de saisie actif" }
             "scroll" -> svc { if (it.scroll(i.optString("direction", "down") != "up")) "OK" else "Rien à défiler" }
             "swipe" -> svc { if (it.swipe(i.getString("direction"), i.optDouble("distance", 0.62).toFloat())) "Geste accepté." else "Geste refusé par Android." }
             "tap_at" -> svc { if (it.tap(i.getDouble("x").toFloat(), i.getDouble("y").toFloat())) "Toucher accepté." else "Coordonnées hors écran ou geste refusé." }
             "long_press" -> svc { if (it.longPress(i.getDouble("x").toFloat(), i.getDouble("y").toFloat())) "Appui long accepté." else "Coordonnées hors écran ou geste refusé." }
             "drag" -> svc { if (it.drag(i.getDouble("start_x").toFloat(), i.getDouble("start_y").toFloat(), i.getDouble("end_x").toFloat(), i.getDouble("end_y").toFloat())) "Glissement accepté." else "Coordonnées hors écran ou geste refusé." }
+            "long_click_text" -> svc { if (it.smartClick(i.getString("text"), true)) "OK" else "Appui long impossible." }
+            "double_tap_text" -> svc { if (it.doubleTapText(i.getString("text"))) "OK" else "Texte introuvable." }
+            "scroll_to" -> svc { if (it.scrollTo(i.getString("text"))) "OK" else "Je ne l'ai pas trouvé en défilant." }
+            "clear_text" -> svc { if (it.clearText()) "OK" else "Aucun champ actif." }
+            "enter" -> svc { if (it.pressEnter()) "OK" else "Impossible de valider ici." }
             "press" -> svc { if (it.global(i.getString("button"))) "OK" else "Bouton inconnu" }
             "wait" -> { Thread.sleep(i.optLong("ms", 1000).coerceIn(200, 5000)); "OK" }
             else -> "Outil inconnu : $name"
@@ -572,6 +585,7 @@ class DeviceTools(private val a: Context) {
         }
 
         val definitions: JSONArray = JSONArray().apply {
+            put(t("show_demo", "Montre à l'écran, en 3D et à voix haute. À utiliser dès que l'utilisateur demande d'expliquer, de montrer, de raconter, pourquoi, comment, comment faire ou fabriquer quelque chose, de créer un jeu, un objet ou une page, de voir des actualités illustrées, ou un conte en bambara.", mapOf("demande" to "La demande complète de l'utilisateur, avec ses mots")))
             put(t("open_app", "Ouvre une application par son nom.", mapOf("name" to "Nom de l'app")))
             put(t("list_apps", "Liste les applications installées."))
             put(t("open_url", "Ouvre un lien.", mapOf("url" to "URL complète")))
