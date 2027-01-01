@@ -130,6 +130,7 @@ class ExplainActivity : Activity() {
         val prefs = Store.get(this)
         val keys = listOf("groq_key", "groq_key2", "groq_key3").mapNotNull { prefs.getString(it, "")?.takeIf { k -> k.isNotBlank() } }
         val system = "Français courant. Pour montrer : JSON seul {\"etapes\":[{\"nom\":\"\",\"texte\":\"explication orale courte\",\"personne\":\"nom complet si une personne publique parle, sinon vide\",\"anim\":\"tourne|monte|bat|aucune\",\"formes\":[{\"f\":\"box|sphere|cylinder|cone|torus\",\"t\":[1,1,1],\"p\":[0,1,0],\"r\":[0,0,0],\"c\":\"#38bdf8\"}]}]}. " +
+            "Pour une histoire ou un conte, ne dessine PAS les personnages avec des formes : chaque étape a \"persos\" (1 à 3 parmi lion, lievre, tortue, singe, elephant, crocodile, hyene, souris, oiseau, homme, femme, enfant, fille, vieux, arbre, maison), \"qui\" (celui qui parle) et \"formes\":[] ; 6 à 10 scènes, avec une morale. " +
             "Pour expliquer pourquoi ou comment, ou raconter : des scènes qui se suivent comme une vidéo, avec du mouvement (anim). Chaque étape est UN élément, personnage ou outil reconnaissable, fait de 3 à 10 formes assemblées, tenant dans 6 unités. 4 à 7 étapes. Pour des actualités : une étape par déclaration, avec qui l'a dite, quand et la source ; n'invente rien."
         val models = if (news) listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b") else listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")
         for (key in keys) for (model in models) try {
