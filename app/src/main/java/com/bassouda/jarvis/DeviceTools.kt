@@ -45,6 +45,13 @@ import java.util.concurrent.TimeUnit
 /** Toutes les actions que J.A.R.V.I.S. peut faire sur le téléphone. Les actions sensibles demandent votre autorisation. */
 class DeviceTools(private val a: Context) {
 
+    private fun showDemo(request: String): String = try {
+        val target = if (BambaraStories.wants(request)) StudioActivity::class.java else ExplainActivity::class.java
+        a.startActivity(android.content.Intent(a, target).putExtra("demande", request)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        "Démonstration ouverte à l'écran. Réponds seulement : Je vous montre."
+    } catch (e: Exception) { "Impossible d'ouvrir la démonstration." }
+
     var onImages: ((List<String>) -> Unit)? = null
     var onVideo: ((String) -> Unit)? = null
     var onCode: ((String, String, Uri?) -> Unit)? = null          // carte de code copiable
@@ -66,6 +73,7 @@ class DeviceTools(private val a: Context) {
     fun run(name: String, i: JSONObject): String = try {
         when (name) {
             // ---------- Applications & système ----------
+            "show_demo" -> showDemo(i.getString("demande"))
             "open_app" -> openApp(i.getString("name"))
             "list_apps" -> launchers().joinToString(", ") { it.first }
             "open_url" -> go(Intent(Intent.ACTION_VIEW, Uri.parse(i.getString("url"))))
@@ -577,6 +585,7 @@ class DeviceTools(private val a: Context) {
         }
 
         val definitions: JSONArray = JSONArray().apply {
+            put(t("show_demo", "Montre à l'écran, en 3D et à voix haute. À utiliser dès que l'utilisateur demande d'expliquer, de montrer, de raconter, pourquoi, comment, comment faire ou fabriquer quelque chose, de créer un jeu, un objet ou une page, de voir des actualités illustrées, ou un conte en bambara.", mapOf("demande" to "La demande complète de l'utilisateur, avec ses mots")))
             put(t("open_app", "Ouvre une application par son nom.", mapOf("name" to "Nom de l'app")))
             put(t("list_apps", "Liste les applications installées."))
             put(t("open_url", "Ouvre un lien.", mapOf("url" to "URL complète")))

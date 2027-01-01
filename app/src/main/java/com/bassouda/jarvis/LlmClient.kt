@@ -37,7 +37,7 @@ class LlmClient(private var key: String, private val tools: DeviceTools, private
             "une fenêtre d'autorisation : annonce brièvement ce que tu vas faire. N'invente jamais un résultat d'outil."
 
         private val BASE = listOf("adjust_volume", "open_app", "web_search", "read_page", "wikipedia", "search_images", "get_time", "calculate", "weather",
-            "battery", "flashlight", "set_volume", "open_url")
+            "battery", "flashlight", "set_volume", "open_url", "show_demo")
 
         private val GROUPS: List<Pair<Regex, List<String>>> = listOf(
             Regex("écran|ecran|clique|appuie|touche|écris|ecris|tape|défile|defile|descend|remonte|glisse|glisser|balaye|swipe|déplace|deplace|maintien|appui long|retour|accueil|notification|verrouill|bouton|lis |barre des tâches|multitâche", RegexOption.IGNORE_CASE) to listOf("read_screen", "click_text", "type_text", "scroll", "swipe", "tap_at", "long_press", "drag", "press", "wait"),

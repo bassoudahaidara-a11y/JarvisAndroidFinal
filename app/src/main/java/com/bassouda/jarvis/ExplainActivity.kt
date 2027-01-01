@@ -22,6 +22,14 @@ class ExplainActivity : Activity() {
     private var steps = JSONArray()
     private var index = 0
     private var busy = false
+    private var yes: Button? = null
+    private var disk: Button? = null
+    private var creation = ""
+
+    /** Vidéo : passe à l'élément suivant quand la voix a fini. */
+    private fun next(done: Int) {
+        if (done == index && !busy && done + 1 < steps.length()) web.evaluateJavascript("show(${done + 1})", null)
+    }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -32,8 +40,9 @@ class ExplainActivity : Activity() {
         }
         val bar = LinearLayout(this).apply {
             setGravity(android.view.Gravity.CENTER)
-            listOf(round("✕") { finish() }, round("🔊") { say() }, round("🎤") { listen() }, round("✅") { send("créer", true) })
-                .forEach { addView(it, LinearLayout.LayoutParams(150, 130).apply { setMargins(16, 8, 16, 16) }) }
+            listOf(round("✕") { finish() }, round("🔊") { say() }, round("🎤") { listen() }, round("✅") { send("créer", true) }.also { yes = it; it.visibility = android.view.View.GONE },
+                round("💾") { chooseFormat() }.also { disk = it; it.visibility = android.view.View.GONE })
+                .forEach { addView(it, LinearLayout.LayoutParams(0, 130, 1f).apply { setMargins(8, 8, 8, 16) }) }
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF070B18.toInt()); fitsSystemWindows = true
@@ -41,6 +50,14 @@ class ExplainActivity : Activity() {
         })
         voice = TextToSpeech(this) {
             voice?.language = java.util.Locale.FRANCE
+            voice?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                @Deprecated("Deprecated in Java") override fun onError(id: String?) {}
+                override fun onDone(id: String?) {
+                    val done = id?.toIntOrNull() ?: return
+                    web.postDelayed({ next(done) }, 700)
+                }
+            })
             runOnUiThread { send(intent.getStringExtra("demande") ?: "Explique ce que tu sais faire.", false) }
         }
     }
@@ -49,7 +66,7 @@ class ExplainActivity : Activity() {
 
     private fun say() {
         val step = steps.optJSONObject(index) ?: return
-        voice?.speak(step.optString("nom") + ". " + step.optString("texte"), TextToSpeech.QUEUE_FLUSH, null, "e")
+        voice?.speak(step.optString("nom") + ". " + step.optString("texte"), TextToSpeech.QUEUE_FLUSH, null, index.toString())
     }
 
     private fun listen() {
@@ -65,7 +82,10 @@ class ExplainActivity : Activity() {
         super.onActivityResult(code, result, data)
         val said = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return
         val s = FrenchRepair.plain(said)
+        val wanted = Regex("""^(?:enregistre|sauvegarde)\b.*?\b(pdf|html|texte|txt|markdown)\b""").find(s)?.groupValues?.get(1)
         when {
+            wanted != null -> save(if (wanted == "texte") "txt" else if (wanted == "markdown") "md" else wanted)
+            s.startsWith("enregistre") || s.startsWith("sauvegarde") -> chooseFormat()
             s in listOf("ferme", "merci", "retour", "quitte") -> finish()
             Regex("""^(cree|creer|vas y cree|d'accord cree)\b( le| la| ca)?$""").matches(s) -> send(said, true)
             else -> send(said, false)
@@ -79,9 +99,11 @@ class ExplainActivity : Activity() {
         if (busy) return
         if (create && steps.length() == 0) return
         busy = true; voice?.stop()
+        val making = Regex("\\b(cree|creer|fabrique|fabriquer|construis|construire|dessine|dessiner|modelise|modeliser|bricole|comment faire)\\b")
+        if (!create && making.containsMatchIn(FrenchRepair.plain(said))) yes?.visibility = android.view.View.VISIBLE
         val news = !create && Regex("actualit|internet|dernieres|nouvelles|recherche").containsMatchIn(FrenchRepair.plain(said))
         if (!create) request = if (request.isEmpty()) said else "$request\nJe dis : $said"
-        val prompt = if (create) "$request\nÉléments validés : $steps\nCRÉE maintenant : un seul bloc ```html complet, jouable au doigt, design moderne."
+        val prompt = if (create) "$request\nÉléments validés : $steps\nCRÉE maintenant : un seul bloc ```html complet et court (moins de 250 lignes), sans aucune bibliothèque externe, dessins en canvas, fond sombre, jouable au doigt, design moderne."
             else if (steps.length() > 0) "$request\nÉléments actuels : $steps\nModifie ou rassemble selon ma dernière phrase. Réponds en JSON."
             else "$request\nMontre-moi en JSON."
         message(if (create) "Je crée…" else if (news) "Je cherche sur Internet…" else "Je prépare…")
@@ -93,19 +115,22 @@ class ExplainActivity : Activity() {
                 busy = false
                 val html = answer?.let { Regex("```html\\s*([\\s\\S]*?)(```|$)").find(it)?.groupValues?.get(1) }
                 when {
-                    create && html != null -> { save(html); web.loadDataWithBaseURL("https://localhost/", html, "text/html", "utf-8", null) }
-                    found.length() > 0 -> { steps = found; index = 0; draw() }
-                    else -> message("Je n'ai pas réussi. Attends un peu puis touche 🎤.")
+                    create && html != null -> { creation = html; disk?.visibility = android.view.View.VISIBLE; web.loadDataWithBaseURL("https://localhost/", guard + html, "text/html", "utf-8", null) }
+                    found.length() > 0 -> { steps = found; index = 0; creation = ""; disk?.visibility = android.view.View.VISIBLE; draw() }
+                    else -> message("Je n'ai pas réussi. $error<br>Attends un peu puis touche 🎤.")
                 }
             }
         }.start()
     }
 
+    private var error = ""
+
     private fun ask(prompt: String, news: Boolean): String? {
+        error = "Ajoute ta clé Groq."
         val prefs = Store.get(this)
         val keys = listOf("groq_key", "groq_key2", "groq_key3").mapNotNull { prefs.getString(it, "")?.takeIf { k -> k.isNotBlank() } }
         val system = "Français courant. Pour montrer : JSON seul {\"etapes\":[{\"nom\":\"\",\"texte\":\"explication orale courte\",\"personne\":\"nom complet si une personne publique parle, sinon vide\",\"anim\":\"tourne|monte|bat|aucune\",\"formes\":[{\"f\":\"box|sphere|cylinder|cone|torus\",\"t\":[1,1,1],\"p\":[0,1,0],\"r\":[0,0,0],\"c\":\"#38bdf8\"}]}]}. " +
-            "Chaque étape est UN élément ou outil reconnaissable, fait de 3 à 10 formes assemblées, tenant dans 6 unités. 4 à 7 étapes. Pour des actualités : une étape par déclaration, avec qui l'a dite, quand et la source ; n'invente rien."
+            "Pour expliquer pourquoi ou comment, ou raconter : des scènes qui se suivent comme une vidéo, avec du mouvement (anim). Chaque étape est UN élément, personnage ou outil reconnaissable, fait de 3 à 10 formes assemblées, tenant dans 6 unités. 4 à 7 étapes. Pour des actualités : une étape par déclaration, avec qui l'a dite, quand et la source ; n'invente rien."
         val models = if (news) listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b") else listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")
         for (key in keys) for (model in models) try {
             val body = JSONObject().put("model", model).put("max_tokens", 4500).put("messages", JSONArray()
@@ -117,9 +142,11 @@ class ExplainActivity : Activity() {
             c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 90000
             c.setRequestProperty("Authorization", "Bearer $key"); c.setRequestProperty("Content-Type", "application/json")
             c.outputStream.use { it.write(body.toString().toByteArray()) }
-            if (c.responseCode < 400) return JSONObject(c.inputStream.bufferedReader().readText())
+            val status = c.responseCode
+            if (status >= 400) error = "Erreur Groq $status."
+            if (status < 400) return JSONObject(c.inputStream.bufferedReader().readText())
                 .getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
-        } catch (_: Exception) { }
+        } catch (_: Exception) { error = "Connexion impossible." }
         return null
     }
 
@@ -152,9 +179,20 @@ class ExplainActivity : Activity() {
         } catch (_: Exception) { }
     }
 
-    private fun draw() {
-        val page = assets.open("demo3d.html").bufferedReader().readText()
+    /** Au lieu d'un écran vide, montre l'erreur de la page. */
+    private val guard = "<script>window.onerror=function(m,u,l){var d=document.createElement('div');" +
+        "d.style.cssText='position:fixed;left:8px;right:8px;top:50px;z-index:99999;background:#7f1d1d;color:#fff;padding:12px;border-radius:12px;font:15px sans-serif';" +
+        "d.textContent='Erreur : '+m+' (ligne '+l+'). Touche le micro et dis : recommence.';document.documentElement.appendChild(d)}</script>"
+
+    private fun demoPage(): String {
+        val three = assets.open("three.min.js").bufferedReader().readText()
+        return assets.open("demo3d.html").bufferedReader().readText()
             .replace("__DATA__", steps.toString().replace("<", "\\u003c"))
+            .replace("<script src=\"https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js\"></script>", guard + "<script>" + three + "</script>")
+    }
+
+    private fun draw() {
+        val page = demoPage()
         web.setWebChromeClient(object : android.webkit.WebChromeClient() {
             // La page signale l'élément affiché par son titre.
             override fun onReceivedTitle(view: WebView?, title: String?) {
@@ -164,15 +202,61 @@ class ExplainActivity : Activity() {
         web.loadDataWithBaseURL("https://localhost/", page, "text/html", "utf-8", null)
     }
 
-    private fun save(html: String) {
-        val name = request.lineSequence().first().replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim().take(40)
-        File(filesDir, "creations").apply { mkdirs() }.resolve("$name ${System.currentTimeMillis() % 100000}.txt").writeText("```html\n$html\n```")
-        try {
+    private fun chooseFormat() {
+        if (creation.isEmpty() && steps.length() == 0) return
+        val formats = arrayOf("HTML (à ouvrir et manipuler)", "PDF (à lire ou imprimer)", "Texte (.txt)", "Markdown (.md)")
+        android.app.AlertDialog.Builder(this).setTitle("Enregistrer en quel format ?")
+            .setItems(formats) { _, i -> save(listOf("html", "pdf", "txt", "md")[i]) }.show()
+    }
+
+    private fun content(): String {
+        if (creation.isNotEmpty()) return creation
+        return (0 until steps.length()).mapNotNull { steps.optJSONObject(it) }
+            .joinToString("\n\n") { "## ${it.optString("nom")}\n${it.optString("texte")}" }
+    }
+
+    private fun pdf(out: java.io.OutputStream) {
+        val doc = android.graphics.pdf.PdfDocument()
+        val paint = android.text.TextPaint().apply { textSize = 11f; isAntiAlias = true }
+        val layout = android.text.StaticLayout.Builder.obtain(content(), 0, content().length, paint, 515).build()
+        var line = 0
+        var number = 1
+        while (line < layout.lineCount) {
+            val page = doc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, number++).create())
+            val top = layout.getLineTop(line)
+            var end = line
+            while (end < layout.lineCount && layout.getLineBottom(end) - top <= 762) end++
+            if (end == line) end++
+            page.canvas.translate(40f, 40f)
+            page.canvas.clipRect(0, 0, 515, layout.getLineBottom(end - 1) - top)
+            page.canvas.translate(0f, -top.toFloat())
+            layout.draw(page.canvas)
+            doc.finishPage(page)
+            line = end
+        }
+        doc.writeTo(out)
+        doc.close()
+    }
+
+    /** N'enregistre que sur demande, dans Téléchargements/Jarvis. */
+    private fun save(format: String) {
+        if (creation.isEmpty() && steps.length() == 0) return
+        val name = request.lineSequence().first().replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim().take(40).ifEmpty { "jarvis" }
+        val mime = mapOf("html" to "text/html", "pdf" to "application/pdf", "txt" to "text/plain", "md" to "text/markdown")
+        val done = try {
             val values = android.content.ContentValues().apply {
-                put("_display_name", "$name.html"); put("mime_type", "text/html"); put("relative_path", "Download/Jarvis")
+                put("_display_name", "$name.$format"); put("mime_type", mime[format]); put("relative_path", "Download/Jarvis")
             }
-            contentResolver.insert(android.provider.MediaStore.Files.getContentUri("external_primary"), values)
-                ?.let { uri -> contentResolver.openOutputStream(uri)?.use { it.write(html.toByteArray()) } }
-        } catch (_: Exception) { }
+            val uri = contentResolver.insert(android.provider.MediaStore.Files.getContentUri("external_primary"), values)
+            uri != null && contentResolver.openOutputStream(uri)?.use { out ->
+                when (format) {
+                    "pdf" -> pdf(out)
+                    "html" -> out.write((if (creation.isNotEmpty()) creation else demoPage()).toByteArray())
+                    else -> out.write(content().toByteArray())
+                }
+                true
+            } == true
+        } catch (_: Exception) { false }
+        Toast.makeText(this, if (done) "Enregistré dans Téléchargements/Jarvis." else "Enregistrement impossible.", Toast.LENGTH_LONG).show()
     }
 }

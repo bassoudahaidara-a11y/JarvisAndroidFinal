@@ -806,7 +806,7 @@ class JarvisService : Service() {
         if (LocalBrain.isStop(cmd)) { handler.post { stopSpeaking() }; return }
         Bus.thinking = true; Bus.state()
         val bye = LocalBrain.isGoodbye(cmd)
-        val storyAnswer = OfflineStoryLibrary.respond(cmd)
+        val storyAnswer = if (client != null && isOnline()) null else OfflineStoryLibrary.respond(cmd)
         val t = tools
         var learningMode = "offline"
         val answer: String = when {
@@ -816,17 +816,13 @@ class JarvisService : Service() {
             else -> {
                 val c = client
                 if (c != null && isOnline()) {
-                    // L'heure et la date réelles du téléphone sont des fonctions locales déterministes.
-                    val deviceAnswer = studio(cmd) ?: LocalBrain.quickDevice(cmd, t)
-                    if (deviceAnswer != null) deviceAnswer else {
-                        // Toutes les autres questions passent à Groq ; pas de filtrage par mots-clés.
-                        val onlineAnswer = c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
-                        if (onlineAnswer.startsWith("Erreur réseau") || onlineAnswer.startsWith("Erreur Groq")) {
-                            LocalBrain.handle(cmd, t) ?: LocalBrain.unknownReply(cmd)
-                        } else {
-                            learningMode = "groq"
-                            onlineAnswer
-                        }
+                    val onlineAnswer = c.ask(cmd) { st -> Bus.post(Ev.Msg(st, false, true)) }
+                    if (onlineAnswer.startsWith("Erreur réseau") || onlineAnswer.startsWith("Erreur Groq")) {
+                        // Secours local, en disant clairement pourquoi.
+                        LocalBrain.handle(cmd, t) ?: onlineAnswer
+                    } else {
+                        learningMode = "groq"
+                        onlineAnswer
                     }
                 } else {
                     // Hors ligne : réutiliser le dernier sujet connu pour comprendre les relances.

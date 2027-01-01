@@ -265,17 +265,6 @@ h.textContent=(i+1)+' / '+D.e.length+' · '+(D.e[i].titre||'');t.textContent=D.e
         val title = input.tag as? String ?: question
         val name = title.replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim().take(40)
         File(folder(), "$name ${System.currentTimeMillis() % 100000}.txt").writeText(answer)
-        val page = Regex("```html\\s*([\\s\\S]*?)```").find(answer)?.groupValues?.get(1)
-        try {
-            val values = android.content.ContentValues().apply {
-                put("_display_name", "$name" + if (page != null) ".html" else ".txt")
-                put("mime_type", if (page != null) "text/html" else "text/plain")
-                put("relative_path", "Download/Jarvis")
-            }
-            contentResolver.insert(android.provider.MediaStore.Files.getContentUri("external_primary"), values)?.let { uri ->
-                contentResolver.openOutputStream(uri)?.use { it.write((page ?: answer).toByteArray()) }
-            }
-        } catch (_: Exception) { toast("Copie dans le dossier Jarvis impossible.") }
     }
     private fun gallery() {
         val all = folder().listFiles()?.sortedByDescending { it.lastModified() }.orEmpty()
