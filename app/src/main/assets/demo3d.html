@@ -7,7 +7,8 @@ const E=__DATA__,W=innerWidth,H=innerHeight;
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(45,W/H,.1,200),R=new THREE.WebGLRenderer({antialias:true,alpha:true});
 R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(W,H);document.body.appendChild(R.domElement);
 S.add(new THREE.HemisphereLight(0xffffff,0x223355,.9));const L=new THREE.DirectionalLight(0xffffff,.8);L.position.set(5,9,7);S.add(L);
-S.add(new THREE.GridHelper(14,14,0x1e6b85,0x12303f));
+const grid=new THREE.GridHelper(14,14,0x1e6b85,0x12303f);S.add(grid);
+const scenery={};
 function geo(f,[x,y,z]){if(f=="sphere")return new THREE.SphereGeometry(.5,32,24).scale(x,y,z);if(f=="cylinder")return new THREE.CylinderGeometry(.5,.5,1,32).scale(x,y,z);
 if(f=="cone")return new THREE.ConeGeometry(.5,1,32).scale(x,y,z);if(f=="torus")return new THREE.TorusGeometry(.4,.1,16,40).scale(x,y,z);return new THREE.BoxGeometry(x,y,z)}
 function P(g,f,s,p,c,r){const m=new THREE.Mesh(geo(f,s),new THREE.MeshStandardMaterial({color:c,roughness:.6}));m.position.set(...p);if(r)m.rotation.set(...r);g.add(m)}
@@ -34,6 +35,19 @@ if(n=="elephant"){[-.7,.7].forEach(x=>P(g,"sphere",[.15,1.1,.9],[x,hy,hz-.15],"#
 if(n=="tortue")P(g,"sphere",[1.9,1.3,2.1],[0,y+.55,-.15],"#854d0e");
 if(n=="crocodile"){P(g,"box",[.6,.3,1.1],[0,hy-.15,hz+.75],col);P(g,"cone",[.7,1.8,.6],[0,y+.2,-2.1],col,[-Math.PI/2,0,0])}
 if(n=="souris")g.scale.setScalar(.5);return g}
+function decor(n){const g=new THREE.Group(),night=n=="nuit";
+const ground={village:"#c98a4b",fleuve:"#5f9e4a",foret:"#2f6b34",nuit:"#1f3d2b"}[n]||"#b9a04a";
+P(g,"cylinder",[34,.4,34],[0,-.22,0],ground);
+const tree=(x,z,k)=>{const t=actor("arbre");t.position.set(x,0,z);t.scale.setScalar(k);g.add(t)};
+const hut=(x,z,r)=>{const q=new THREE.Group();P(q,"cylinder",[2.2,1.5,2.2],[0,.75,0],"#d9a066");P(q,"cone",[3.2,1.6,3.2],[0,2.3,0],"#a16207");P(q,"box",[.6,1,.2],[0,.5,1.08],"#5b3716");q.position.set(x,0,z);q.rotation.y=r;g.add(q)};
+[[-9,-10],[10,-9],[-3,-14],[5,-13]].forEach(([x,z])=>P(g,"sphere",[12,5,6],[x,0,z-3],night?"#14291f":"#4d7c3f"));
+if(n=="village"){hut(-5,-4,.4);hut(5,-4.5,-.4);hut(0,-8,0);tree(-8,-1,1);tree(8,-2,1.2);P(g,"cylinder",[1.3,.6,1.3],[3.6,.3,1.5],"#78716c")}
+else if(n=="fleuve"){P(g,"box",[34,.1,3.6],[0,.03,-4.2],"#2563eb");[-7,-3,2,6].forEach((x,i)=>P(g,"box",[1.4,.05,.15],[x,.12,-4.2+(i%2?1:-1)*.7],"#93c5fd"));tree(-6,-8,1.3);tree(6,-8,1.1);tree(-7,0,.9);[[5,-2],[-4,-2.2],[7,1]].forEach(([x,z])=>P(g,"sphere",[1,.7,.9],[x,.2,z],"#9ca3af"))}
+else{const many=n=="foret"?[[-7,-2,1.3],[7,-2,1.4],[-4,-6,1.6],[4,-6,1.5],[0,-8,1.8],[-9,-7,1.4],[9,-7,1.6],[-8,3,1],[8,3,1.1]]:[[-6,-4,1.2],[7,-6,1.4],[2,-9,1]];many.forEach(a=>tree(...a))}
+for(let i=0;i<40;i++){const a=i*2.4,r=3.5+(i%9);if(n=="fleuve"&&Math.abs(r*Math.sin(a)+4.2)<2.2)continue;P(g,"cone",[.25,.45,.25],[r*Math.cos(a),.2,r*Math.sin(a)-1],i%7?"#3f7d32":"#f472b6")}
+P(g,"sphere",[2,2,2],[-8,9,-14],night?"#f8fafc":"#fde047");
+if(night)for(let i=0;i<30;i++)P(g,"sphere",[.14,.14,.14],[(i*37%30)-15,5+(i*13%8),-15],"#ffffff");
+return g}
 const parts=E.map(e=>{const g=new THREE.Group();const who=(e.persos||[]).slice(0,3);g.userData.actors=who.map((n,k)=>{const a=actor(n);a.position.x=(k-(who.length-1)/2)*2.6;a.rotation.y=who.length>1?(k-(who.length-1)/2)*-.5:0;g.add(a);return a});
 (who.length?[]:e.formes||[]).forEach(s=>{const m=new THREE.Mesh(geo(s.f,s.t||[1,1,1]),new THREE.MeshStandardMaterial({color:s.c||"#38bdf8",roughness:.4,metalness:.2}));
 m.position.set(...(s.p||[0,0,0]));m.rotation.set(...(s.r||[0,0,0]).map(v=>v*Math.PI/180));g.add(m)});
@@ -41,7 +55,10 @@ if(e.photo)new THREE.TextureLoader().load(e.photo,t=>{const i=t.image,m=new THRE
 S.add(g);return g});
 let cur=0,yaw=.25,pitch=.4,dist=12,born=0,held=false,pts={},pinch=0,sy=0,moved=0;const look=new THREE.Vector3();
 function show(i){cur=(i+E.length)%E.length;born=performance.now();held=false;if(E[cur].photo)yaw=0;
-parts.forEach((g,k)=>g.visible=k==cur);n.textContent=E[cur].nom;[...d.children].forEach((b,k)=>b.className=k==cur?'on':'');document.title=cur}
+parts.forEach((g,k)=>g.visible=k==cur);
+const story=(E[cur].persos||[]).length>0,place=E[cur].decor||"brousse";Object.values(scenery).forEach(g=>g.visible=false);grid.visible=!story;
+if(story){if(!scenery[place])S.add(scenery[place]=decor(place));scenery[place].visible=true;dist=13;pitch=.25}else{dist=12;pitch=.4}
+document.body.style.background=!story?'':place=="nuit"?'linear-gradient(#020617,#1e293b)':'linear-gradient(#38bdf8,#fde68a)';n.textContent=E[cur].nom;[...d.children].forEach((b,k)=>b.className=k==cur?'on':'');document.title=cur}
 E.forEach((e,k)=>{const b=document.createElement('i');b.textContent=k+1;b.onclick=()=>show(k);d.appendChild(b)});
 const el=R.domElement;
 el.onpointerdown=e=>{pts[e.pointerId]=e;held=true;sy=e.clientY;moved=0;el.setPointerCapture(e.pointerId)};

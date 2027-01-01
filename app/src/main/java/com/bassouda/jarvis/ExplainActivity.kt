@@ -25,6 +25,33 @@ class ExplainActivity : Activity() {
     private var yes: Button? = null
     private var disk: Button? = null
     private var creation = ""
+    private var repairs = 0
+
+    /** Affiche la création ; si son code plante, Groq le corrige (deux essais au plus). */
+    private fun showCreation(html: String) {
+        // Un « const » modifié par erreur fait planter la page : « let » évite cette panne.
+        creation = html.replace(Regex("\\bconst(?=\\s)"), "let")
+        disk?.visibility = android.view.View.VISIBLE
+        web.setWebChromeClient(object : android.webkit.WebChromeClient() {
+            override fun onReceivedTitle(view: WebView?, title: String?) {
+                if (title?.startsWith("ERR:") == true && repairs < 2 && !busy) { repairs++; repair(title) }
+            }
+        })
+        web.loadDataWithBaseURL("https://localhost/", guard + creation, "text/html", "utf-8", null)
+    }
+
+    private fun htmlOf(answer: String?) =
+        answer?.let { Regex("```html\\s*([\\s\\S]*?)(```|$)").find(it)?.groupValues?.get(1) }
+
+    private fun repair(problem: String) {
+        busy = true
+        val code = creation
+        message("Je corrige une erreur…")
+        Thread {
+            val fixed = htmlOf(ask("Cette page a l'erreur suivante : $problem\nCorrige-la et renvoie le bloc ```html complet.\n```html\n$code\n```", false))
+            runOnUiThread { busy = false; showCreation(fixed ?: code) }
+        }.start()
+    }
 
     /** Vidéo : passe à l'élément suivant quand la voix a fini. */
     private fun next(done: Int) {
@@ -103,19 +130,23 @@ class ExplainActivity : Activity() {
         if (!create && making.containsMatchIn(FrenchRepair.plain(said))) yes?.visibility = android.view.View.VISIBLE
         val news = !create && Regex("actualit|internet|dernieres|nouvelles|recherche").containsMatchIn(FrenchRepair.plain(said))
         if (!create) request = if (request.isEmpty()) said else "$request\nJe dis : $said"
-        val prompt = if (create) "$request\nÉléments validés : $steps\nCRÉE maintenant : un seul bloc ```html complet et court (moins de 250 lignes), sans aucune bibliothèque externe, dessins en canvas, fond sombre, jouable au doigt, design moderne."
+        // Après une création, la voix sert à la modifier.
+        val change = !create && creation.isNotEmpty() && !news
+        repairs = 0
+        val prompt = if (change) "Voici la page actuelle :\n```html\n$creation\n```\nModifie-la ainsi : $said\nRenvoie le bloc ```html complet."
+            else if (create) "$request\nÉléments validés : $steps\nCRÉE maintenant : un seul bloc ```html complet et court (moins de 250 lignes), sans aucune bibliothèque externe, dessins en canvas, fond sombre, jouable au doigt, design moderne."
             else if (steps.length() > 0) "$request\nÉléments actuels : $steps\nModifie ou rassemble selon ma dernière phrase. Réponds en JSON."
             else "$request\nMontre-moi en JSON."
         message(if (create) "Je crée…" else if (news) "Je cherche sur Internet…" else "Je prépare…")
         Thread {
             val answer = ask(prompt, news)
-            val found = if (create || answer == null) JSONArray() else parse(answer)
+            val found = if (create || change || answer == null) JSONArray() else parse(answer)
             for (i in 0 until found.length()) found.optJSONObject(i)?.let { photo(it) }
             runOnUiThread {
                 busy = false
-                val html = answer?.let { Regex("```html\\s*([\\s\\S]*?)(```|$)").find(it)?.groupValues?.get(1) }
+                val html = htmlOf(answer)
                 when {
-                    create && html != null -> { creation = html; disk?.visibility = android.view.View.VISIBLE; web.loadDataWithBaseURL("https://localhost/", guard + html, "text/html", "utf-8", null) }
+                    (create || change) && html != null -> showCreation(html)
                     found.length() > 0 -> { steps = found; index = 0; creation = ""; disk?.visibility = android.view.View.VISIBLE; draw() }
                     else -> message("Je n'ai pas réussi. $error<br>Attends un peu puis touche 🎤.")
                 }
@@ -130,13 +161,13 @@ class ExplainActivity : Activity() {
         val prefs = Store.get(this)
         val keys = listOf("groq_key", "groq_key2", "groq_key3").mapNotNull { prefs.getString(it, "")?.takeIf { k -> k.isNotBlank() } }
         val system = "Français courant. Pour montrer : JSON seul {\"etapes\":[{\"nom\":\"\",\"texte\":\"explication orale courte\",\"personne\":\"nom complet si une personne publique parle, sinon vide\",\"anim\":\"tourne|monte|bat|aucune\",\"formes\":[{\"f\":\"box|sphere|cylinder|cone|torus\",\"t\":[1,1,1],\"p\":[0,1,0],\"r\":[0,0,0],\"c\":\"#38bdf8\"}]}]}. " +
-            "Pour une histoire ou un conte, ne dessine PAS les personnages avec des formes : chaque étape a \"persos\" (1 à 3 parmi lion, lievre, tortue, singe, elephant, crocodile, hyene, souris, oiseau, homme, femme, enfant, fille, vieux, arbre, maison), \"qui\" (celui qui parle) et \"formes\":[] ; 6 à 10 scènes, avec une morale. " +
+            "Pour une histoire ou un conte, ne dessine PAS les personnages avec des formes : chaque étape a \"persos\" (1 à 3 parmi lion, lievre, tortue, singe, elephant, crocodile, hyene, souris, oiseau, homme, femme, enfant, fille, vieux, arbre, maison), \"decor\" (village, foret, fleuve, brousse ou nuit, selon l'endroit de la scène), \"qui\" (celui qui parle) et \"formes\":[] ; 6 à 10 scènes, avec une morale. " +
             "Pour expliquer pourquoi ou comment, ou raconter : des scènes qui se suivent comme une vidéo, avec du mouvement (anim). Chaque étape est UN élément, personnage ou outil reconnaissable, fait de 3 à 10 formes assemblées, tenant dans 6 unités. 4 à 7 étapes. Pour des actualités : une étape par déclaration, avec qui l'a dite, quand et la source ; n'invente rien."
         val models = if (news) listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b") else listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")
         for (key in keys) for (model in models) try {
             val body = JSONObject().put("model", model).put("max_tokens", 4500).put("messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", system))
-                .put(JSONObject().put("role", "user").put("content", prompt.take(9000))))
+                .put(JSONObject().put("role", "user").put("content", prompt.take(24000))))
             if (model.contains("gpt-oss")) body.put("reasoning_effort", "low")
             if (news) body.put("tools", JSONArray().put(JSONObject().put("type", "browser_search"))).put("tool_choice", "required")
             val c = URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection
@@ -183,7 +214,7 @@ class ExplainActivity : Activity() {
     /** Au lieu d'un écran vide, montre l'erreur de la page. */
     private val guard = "<script>window.onerror=function(m,u,l){var d=document.createElement('div');" +
         "d.style.cssText='position:fixed;left:8px;right:8px;top:50px;z-index:99999;background:#7f1d1d;color:#fff;padding:12px;border-radius:12px;font:15px sans-serif';" +
-        "d.textContent='Erreur : '+m+' (ligne '+l+'). Touche le micro et dis : recommence.';document.documentElement.appendChild(d)}</script>"
+        "document.title='ERR:'+m+' (ligne '+l+')';d.textContent='Erreur : '+m+' (ligne '+l+'). Touche le micro et dis : recommence.';document.documentElement.appendChild(d)}</script>"
 
     private fun demoPage(): String {
         val three = assets.open("three.min.js").bufferedReader().readText()
